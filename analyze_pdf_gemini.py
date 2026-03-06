@@ -5,6 +5,13 @@ import datetime
 import requests
 import google.genai as genai
 from google.genai import types
+from dotenv import load_dotenv
+
+load_dotenv()
+
+GOOGLE_CLOUD_PROJECT = os.environ["GOOGLE_CLOUD_PROJECT"]
+GOOGLE_CLOUD_LOCATION = os.getenv("GOOGLE_CLOUD_LOCATION", "global")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "publishers/google/models/gemini-3.1-pro-preview")
 
 
 def main():
@@ -17,8 +24,8 @@ def main():
 
     client = genai.Client(
         vertexai=True,
-        project="johanesa-playground-326616",
-        location="global",
+        project=GOOGLE_CLOUD_PROJECT,
+        location=GOOGLE_CLOUD_LOCATION,
     )
 
     try:
@@ -26,10 +33,10 @@ def main():
         response = requests.get(pdf_url)
         response.raise_for_status()
         pdf_bytes = response.content
+        print(f"Downloaded {len(pdf_bytes):,} bytes. Sending to {GEMINI_MODEL}...")
 
-        print(f"Downloaded {len(pdf_bytes):,} bytes. Sending to gemini-3.1-pro-preview...")
         result = client.models.generate_content(
-            model="publishers/google/models/gemini-3.1-pro-preview",
+            model=GEMINI_MODEL,
             contents=[
                 types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
                 prompt,
@@ -55,6 +62,9 @@ def main():
 
     except requests.exceptions.RequestException as e:
         print(f"Error downloading PDF: {e}")
+        sys.exit(1)
+    except KeyError as e:
+        print(f"Missing required environment variable: {e}. Copy .env.example to .env and fill in values.")
         sys.exit(1)
     except Exception as e:
         print(f"An error occurred: {e}")

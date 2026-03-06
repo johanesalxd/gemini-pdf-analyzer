@@ -17,7 +17,7 @@ You are building a generic, reusable PDF analysis CLI tool using Gemini 3.1 Pro 
 - Auth via Vertex AI ADC — instantiate the client as:
   ```python
   import google.genai as genai
-  client = genai.Client(vertexai=True, project="johanesa-playground-326616", location="us-central1")
+  client = genai.Client(vertexai=True, project=os.environ["GOOGLE_CLOUD_PROJECT"], location=os.getenv("GOOGLE_CLOUD_LOCATION", "global"))
   ```
 - Model: `gemini-3.1-pro-preview` (Vertex model string, no `publishers/google/models/` prefix needed with google.genai)
 
@@ -73,7 +73,7 @@ Test cases:
 - Setup: `uv sync`
 - Run: `uv run analyze_pdf_gemini.py <pdf_url> "<prompt>"`
 - Example with a real PDF URL
-- Note: uses Vertex AI (project: johanes-playground, location: us-central1)
+- Note: uses Vertex AI — configure via `.env` (copy from `.env.example`)
 
 ## After writing all files
 1. Run `uv add google-genai requests && uv add --dev pytest` to generate pyproject.toml
