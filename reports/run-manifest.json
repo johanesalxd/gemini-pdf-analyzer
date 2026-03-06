@@ -1,0 +1,10 @@
+{
+  "start_time": "2026-03-06T09:10:14Z",
+  "end_time": null,
+  "session_name": "opencode-gemini-pdf-analyzer-20260306T171014",
+  "prompt_file": "/Users/johanesalxd/Developer/git/gemini-pdf-analyzer/prompt.txt",
+  "model_requested": "google-vertex/gemini-3.1-pro-preview",
+  "estimated_tokens": 50000,
+  "response_ids": [],
+  "exit_code": null
+}
