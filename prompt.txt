@@ -1,0 +1,63 @@
+# manifest:
+#   task_slug: gemini-pdf-analyzer
+#   model: google-vertex/gemini-3.1-pro-preview
+#   timeout_seconds: 1200
+#   estimated_tokens: 50000
+#   output_dir: ./reports
+
+You are building a generic, reusable PDF analysis CLI tool using Gemini 3.1 Pro via Google ADC (Application Default Credentials).
+
+Write the following files to the current working directory:
+
+---
+
+FILE: analyze_pdf_gemini.py
+
+A CLI tool with this signature:
+  python analyze_pdf_gemini.py <pdf_url> "<analysis_prompt>"
+
+Behavior:
+1. Download the PDF from the given URL to a temp file
+2. Upload the PDF to Gemini using the File API (google.generativeai.upload_file) — let Gemini handle chunking natively
+3. Call gemini-1.5-pro (use model name "gemini-1.5-pro") with the uploaded file + analysis_prompt
+4. Wait for the file to be ACTIVE before calling the model (poll file.state)
+5. Print the full response text to stdout
+6. Save the response to ./reports/<slug>.txt where slug is a sanitized version of the pdf_url filename + timestamp
+7. On error: print a clear error message and exit with code 1
+
+Use google-generativeai Python SDK (not REST). Auth via ADC (google.auth.default()).
+Do NOT hardcode any PDF URL or analysis prompt — both must come from CLI args.
+Make ./reports/ directory if it doesn't exist.
+
+---
+
+FILE: requirements.txt
+
+google-generativeai>=0.8.0
+google-auth>=2.0.0
+requests>=2.31.0
+
+---
+
+FILE: tests/test_analyze.py
+
+Unit tests using pytest + unittest.mock. Mock all external calls (requests.get, genai.upload_file, genai.GenerativeModel). Test:
+1. Happy path: valid URL + prompt → response saved to reports/
+2. Download failure: requests.get raises ConnectionError → exits with code 1
+3. File upload failure: upload_file raises Exception → exits with code 1
+4. Missing CLI args: no args → prints usage and exits with code 1
+
+---
+
+FILE: README.md
+
+Brief usage instructions:
+- Prerequisites: Python 3.11+, uv, Google ADC configured
+- Install: uv pip install -r requirements.txt
+- Run: python analyze_pdf_gemini.py <pdf_url> "<prompt>"
+- Example with a real PDF
+
+---
+
+After writing all files, run the unit tests with: python -m pytest tests/ -v
+Report whether all tests pass. Do NOT make any real Gemini API calls.
