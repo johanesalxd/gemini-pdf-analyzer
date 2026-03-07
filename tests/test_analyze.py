@@ -7,6 +7,7 @@ from unittest.mock import patch, MagicMock
 def reload_main():
     import importlib
     import analyze_pdf_gemini
+
     importlib.reload(analyze_pdf_gemini)
     return analyze_pdf_gemini
 
@@ -27,7 +28,11 @@ def test_happy_path(mock_get, mock_client_cls, tmp_path):
     mock_client.models.generate_content.return_value = mock_result
 
     os.chdir(tmp_path)
-    sys.argv = ["analyze_pdf_gemini.py", "https://example.com/test.pdf", "Summarize this"]
+    sys.argv = [
+        "analyze_pdf_gemini.py",
+        "https://example.com/test.pdf",
+        "Summarize this",
+    ]
 
     mod = reload_main()
     mod.main()
@@ -76,6 +81,7 @@ def test_api_failure(mock_get, mock_client_cls):
 def test_http_error(mock_get, mock_client_cls):
     """HTTP error on download → exits with code 1."""
     import requests
+
     mock_resp = MagicMock()
     mock_resp.raise_for_status.side_effect = requests.exceptions.HTTPError("404")
     mock_get.return_value = mock_resp

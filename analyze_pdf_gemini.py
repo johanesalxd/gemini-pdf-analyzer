@@ -11,7 +11,9 @@ load_dotenv()
 
 GOOGLE_CLOUD_PROJECT = os.environ["GOOGLE_CLOUD_PROJECT"]
 GOOGLE_CLOUD_LOCATION = os.getenv("GOOGLE_CLOUD_LOCATION", "global")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "publishers/google/models/gemini-3.1-pro-preview")
+GEMINI_MODEL = os.getenv(
+    "GEMINI_MODEL", "publishers/google/models/gemini-3.1-pro-preview"
+)
 
 
 def main():
@@ -64,7 +66,9 @@ def main():
         print(f"Error downloading PDF: {e}")
         sys.exit(1)
     except KeyError as e:
-        print(f"Missing required environment variable: {e}. Copy .env.example to .env and fill in values.")
+        print(
+            f"Missing required environment variable: {e}. Copy .env.example to .env and fill in values."
+        )
         sys.exit(1)
     except Exception as e:
         print(f"An error occurred: {e}")
