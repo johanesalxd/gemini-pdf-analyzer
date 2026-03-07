@@ -6,7 +6,7 @@ Pass any PDF URL and a natural language prompt — get a full analysis saved to 
 ## How it works
 
 1. Downloads the PDF from the given URL
-2. Sends it as inline bytes to Gemini via the Vertex AI API (native PDF handling)
+2. Passes the PDF bytes inline to Gemini via the Vertex AI API
 3. Runs your analysis prompt against the full document
 4. Prints the result and saves a timestamped report to `./reports/`
 
@@ -58,3 +58,7 @@ uv run analyze_pdf_gemini.py \
 ```bash
 uv run pytest tests/ -v
 ```
+
+## Provenance
+
+This repository was generated from [`prompt.txt`](./prompt.txt) using an AI coding agent.

@@ -1,9 +1,9 @@
 [project]
 name = "gemini-pdf-analyzer"
 version = "0.1.0"
-description = "Add your description here"
+description = "CLI tool to analyze any PDF using Gemini via Google Vertex AI"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = [
     "google-genai>=1.66.0",
     "python-dotenv>=1.2.2",
