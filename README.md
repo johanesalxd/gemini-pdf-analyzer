@@ -53,6 +53,44 @@ uv run analyze_pdf_gemini.py \
 | `GOOGLE_CLOUD_LOCATION` | ❌ | `global` | Vertex AI location |
 | `GEMINI_MODEL` | ❌ | `publishers/google/models/gemini-3.1-pro-preview` | Vertex model string |
 
+## LlamaParse Mode (Complex Financial PDFs)
+
+For brokerage statements, dense tables, and complex financial layouts,
+use `--mode llamaparse` for structured extraction via LlamaParse + Gemini:
+
+### Setup
+
+```bash
+# Install LlamaParse dependencies
+uv sync --extra llamaparse
+
+# Add your LlamaCloud API key to .env
+echo "LLAMA_CLOUD_API_KEY=your-key-here" >> .env
+```
+
+### Usage
+
+```bash
+uv run analyze_pdf_gemini.py --mode llamaparse statement.pdf "Explain my portfolio performance"
+uv run analyze_pdf_gemini.py --mode llamaparse https://example.com/report.pdf "Summarize key risks"
+```
+
+### Outputs (LlamaParse mode)
+
+Three files are saved to `./reports/`:
+- `*_parsed.md` — Full structured text extracted by LlamaParse
+- `*_tables.md` — All tables as Markdown
+- `*_analysis.txt` — Final Gemini analysis
+
+### Environment Variables (LlamaParse mode)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `LLAMA_CLOUD_API_KEY` | ✅ | — | LlamaCloud API key |
+| `LLAMAPARSE_MODEL` | ❌ | `gemini-3.1-pro` | LlamaParse backend model |
+| `SUMMARY_MODEL` | ❌ | `gemini-3-flash-preview` | Gemini model for summarization |
+| `LLAMAPARSE_PROMPT_TEMPLATE` | ❌ | built-in | Override the Jinja2 prompt template |
+
 ## Running tests
 
 ```bash

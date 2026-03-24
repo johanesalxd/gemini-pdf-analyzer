@@ -73,17 +73,17 @@ tests — mock all external calls.
 ## Repository Layout
 
 ```
-analyze_pdf_gemini.py   # Main CLI entrypoint (the whole application)
+analyze_pdf_gemini.py     CLI entry point — argparse dispatcher
+pipeline_gemini.py        Gemini-native pipeline (inline bytes, Vertex AI)
+pipeline_llamaparse.py    LlamaParse + Gemini pipeline (structured extraction)
 tests/
-  conftest.py           # sys.path setup so tests can import the module
-  test_analyze.py       # All unit tests
-reports/
-  .gitkeep              # Tracks empty dir; actual reports are gitignored
-pyproject.toml          # Project metadata and dependencies
-uv.lock                 # Locked dependency graph (committed)
-prompt.txt              # Original generation prompt (do not delete)
-.env.example            # Template for required environment variables
-.env                    # Local secrets — gitignored, never commit
+  conftest.py             sys.path bootstrap
+  test_pipeline_gemini.py Tests for Gemini-native pipeline
+  test_pipeline_llamaparse.py Tests for LlamaParse pipeline
+reports/                  Output directory (gitignored except .gitkeep)
+pyproject.toml            Dependencies (use `uv sync --extra llamaparse` for LlamaParse)
+.env.example              Environment variable template
+prompt.txt                Original AI generation prompt — do not delete
 ```
 
 ## Code Style
