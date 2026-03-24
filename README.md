@@ -91,6 +91,12 @@ Three files are saved to `./reports/`:
 | `SUMMARY_MODEL` | ❌ | `gemini-3-flash-preview` | Gemini model for summarization |
 | `LLAMAPARSE_PROMPT_TEMPLATE` | ❌ | built-in | Override the Jinja2 prompt template |
 
+### Deprecation notice
+
+This mode uses `llama-cloud-services`, which is deprecated and will be maintained until **May 1, 2026**.
+The successor package (`llama-cloud>=1.0`) has a different API and migration requires rewriting the pipeline.
+Migration will be addressed before the deadline. See: https://github.com/run-llama/llama-cloud-py
+
 ## Running tests
 
 ```bash
