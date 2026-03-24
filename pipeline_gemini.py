@@ -45,7 +45,7 @@ def run(pdf_url: str, prompt: str) -> None:
                 prompt,
             ],
         )
-        output_text = result.text
+        output_text = result.text or ""
 
         print("\n--- Analysis Result ---\n")
         print(output_text)

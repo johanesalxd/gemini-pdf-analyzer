@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import os
-import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
 import pipeline_gemini as mod
 
 TEST_URL = "https://example.com/test.pdf"
+TEST_URL_NO_EXT = "https://example.com/download"
 TEST_PROMPT = "Summarize this document"
 FAKE_PDF_BYTES = b"%PDF-1.4 fake content"
 FAKE_RESULT_TEXT = "This is a test summary."
@@ -82,3 +80,24 @@ def test_missing_env_var(mock_get, mock_client_cls):
     finally:
         if env_backup is not None:
             os.environ["GOOGLE_CLOUD_PROJECT"] = env_backup
+
+
+def test_save_report_no_pdf_extension(mock_get, mock_client_cls, tmp_path):
+    """URL with no .pdf extension should save report as document.pdf_<timestamp>.txt."""
+    os.chdir(tmp_path)
+    os.environ.setdefault("GOOGLE_CLOUD_PROJECT", "test-project")
+    mod.run(TEST_URL_NO_EXT, TEST_PROMPT)
+    reports = list((tmp_path / "reports").glob("*.txt"))
+    assert len(reports) == 1
+    assert "document.pdf" in reports[0].name
+
+
+def test_null_result_text(mock_get, mock_client_cls, tmp_path):
+    """result.text returning None should save empty string rather than crash."""
+    os.chdir(tmp_path)
+    os.environ.setdefault("GOOGLE_CLOUD_PROJECT", "test-project")
+    mock_client_cls.return_value.models.generate_content.return_value.text = None
+    mod.run(TEST_URL, TEST_PROMPT)
+    reports = list((tmp_path / "reports").glob("*.txt"))
+    assert len(reports) == 1
+    assert reports[0].read_text(encoding="utf-8") == ""

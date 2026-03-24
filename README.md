@@ -12,7 +12,7 @@ Pass any PDF URL and a natural language prompt — get a full analysis saved to 
 
 ## Prerequisites
 
-- Python 3.11+
+- Python 3.13+
 - [uv](https://docs.astral.sh/uv/)
 - Google Cloud ADC configured:
   ```bash
@@ -36,6 +36,8 @@ cp .env.example .env
 ```bash
 uv run analyze_pdf_gemini.py <pdf_url> "<analysis_prompt>"
 ```
+
+The default mode is `--mode gemini`. Use `--mode llamaparse` for complex financial PDFs (see below).
 
 ### Example
 

@@ -12,7 +12,7 @@ server — keep the design simple and file-based.
 
 ## Environment
 
-- **Python:** 3.11+ (target). Currently running 3.13 in the dev venv.
+- **Python:** 3.13+ (target). Currently running 3.13 in the dev venv.
 - **Package manager:** `uv` exclusively. Never use `pip`, `pip-tools`, or `poetry`.
 - **Config:** `pyproject.toml` only. Do not create `requirements.txt`.
 - **Lock file:** `uv.lock` is committed. Run `uv sync` after changing deps.
@@ -111,7 +111,7 @@ from dotenv import load_dotenv
 ### Formatting
 
 - 4 spaces for indentation (no tabs).
-- Maximum line length: 88 characters (ruff default).
+- Maximum line length: 100 characters.
 - `ruff format` is the canonical formatter; do not manually wrap lines that ruff
   would not wrap.
 

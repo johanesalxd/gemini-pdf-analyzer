@@ -141,7 +141,7 @@ async def _run_pipeline(local_path: str, user_prompt: str, original_source: str)
             model=f"publishers/google/models/{summary_model}",
             contents=[final_prompt],
         )
-        output_text = result.text
+        output_text = result.text or ""
     except Exception as e:  # noqa: BLE001
         print(f"Gemini summarization failed: {e}")
         raise SystemExit(1) from e

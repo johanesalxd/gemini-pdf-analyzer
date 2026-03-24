@@ -38,5 +38,10 @@ include = [
 [tool.ruff]
 line-length = 100
 
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore::DeprecationWarning:llama_cloud_services",
+]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "BLE"]
