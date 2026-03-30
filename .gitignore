@@ -19,3 +19,6 @@ reports/*
 
 # OS
 .DS_Store
+
+# OpenCode agent tooling
+.opencode/

@@ -5,14 +5,14 @@ These rules take precedence over any global agent configuration when they confli
 
 ## Project Overview
 
-`gemini-pdf-analyzer` is a single-file CLI tool (`analyze_pdf_gemini.py`) that
-downloads a PDF from a URL, passes it inline to Google Gemini via Vertex AI ADC,
+`gemini-pdf-analyzer` is a multi-file CLI tool (analyze_pdf_gemini.py dispatcher + pipeline modules) that
+downloads a PDF from a URL, passes it inline to Google Gemini via API key auth,
 and saves the analysis to `./reports/`. There is no application framework or
 server — keep the design simple and file-based.
 
 ## Environment
 
-- **Python:** 3.11+ (target). Currently running 3.13 in the dev venv.
+- **Python:** 3.13+ (target). Currently running 3.13 in the dev venv.
 - **Package manager:** `uv` exclusively. Never use `pip`, `pip-tools`, or `poetry`.
 - **Config:** `pyproject.toml` only. Do not create `requirements.txt`.
 - **Lock file:** `uv.lock` is committed. Run `uv sync` after changing deps.
@@ -61,7 +61,7 @@ with zero errors or warnings.
 uv run pytest tests/ -v
 
 # Run a single test by name
-uv run pytest tests/test_analyze.py::test_happy_path -v
+uv run pytest tests/test_pipeline_gemini.py::test_happy_path -v
 
 # Run tests matching a keyword
 uv run pytest tests/ -v -k "download"
@@ -73,17 +73,17 @@ tests — mock all external calls.
 ## Repository Layout
 
 ```
-analyze_pdf_gemini.py   # Main CLI entrypoint (the whole application)
+analyze_pdf_gemini.py     CLI entry point — argparse dispatcher
+pipeline_gemini.py        Gemini-native pipeline (inline bytes, API key auth)
+pipeline_llamaparse.py    LlamaParse + Gemini pipeline (structured extraction)
 tests/
-  conftest.py           # sys.path setup so tests can import the module
-  test_analyze.py       # All unit tests
-reports/
-  .gitkeep              # Tracks empty dir; actual reports are gitignored
-pyproject.toml          # Project metadata and dependencies
-uv.lock                 # Locked dependency graph (committed)
-prompt.txt              # Original generation prompt (do not delete)
-.env.example            # Template for required environment variables
-.env                    # Local secrets — gitignored, never commit
+  conftest.py             sys.path bootstrap
+  test_pipeline_gemini.py Tests for Gemini-native pipeline
+  test_pipeline_llamaparse.py Tests for LlamaParse pipeline
+reports/                  Output directory (gitignored except .gitkeep)
+pyproject.toml            Dependencies (use `uv sync --extra llamaparse` for LlamaParse)
+.env.example              Environment variable template
+prompt.txt                Original AI generation prompt — do not delete
 ```
 
 ## Code Style
@@ -102,16 +102,15 @@ import os
 import re
 import sys
 
-import requests
 import google.genai as genai
 from google.genai import types
-from dotenv import load_dotenv
+import requests
 ```
 
 ### Formatting
 
 - 4 spaces for indentation (no tabs).
-- Maximum line length: 88 characters (ruff default).
+- Maximum line length: 100 characters.
 - `ruff format` is the canonical formatter; do not manually wrap lines that ruff
   would not wrap.
 
@@ -199,11 +198,21 @@ except Exception as e:
 
 ## Environment Variables
 
+### Gemini mode (all runs)
+
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `GOOGLE_CLOUD_PROJECT` | yes | — | GCP project ID |
-| `GOOGLE_CLOUD_LOCATION` | no | `global` | Vertex AI location |
-| `GEMINI_MODEL` | no | `publishers/google/models/gemini-3.1-pro-preview` | Vertex model string |
+| `GOOGLE_API_KEY` | yes | — | Google AI API key |
+| `GEMINI_MODEL` | no | `gemini-3.1-pro-preview` | Gemini model string |
+
+### LlamaParse mode (`--mode llamaparse` only)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `LLAMA_CLOUD_API_KEY` | yes | — | LlamaCloud API key |
+| `LLAMAPARSE_MODEL` | no | `gemini-3.1-pro` | LlamaParse backend model |
+| `SUMMARY_MODEL` | no | `gemini-3-flash-preview` | Gemini model for summarization |
+| `LLAMAPARSE_PROMPT_TEMPLATE` | no | built-in | Override the Jinja2 prompt template |
 
 Copy `.env.example` to `.env` and fill in values. Never commit `.env`.
 

@@ -1,0 +1,675 @@
+================================================================================
+CODEBASE ANALYSIS: gemini-pdf-analyzer + LlamaParse Integration
+Date: 2026-03-24
+Analyst: AI Agent (claude-sonnet-4-6)
+================================================================================
+
+================================================================================
+SECTION 1: CURRENT CODEBASE — FULL SUMMARY
+================================================================================
+
+--- 1.1 Repository Layout ---
+
+  analyze_pdf_gemini.py   79 lines — entire application in one file
+  tests/
+    conftest.py            5 lines — sys.path bootstrap
+    test_analyze.py       104 lines — 5 pytest unit tests
+  reports/
+    .gitkeep              tracks directory; actual reports are gitignored
+  pyproject.toml          17 lines — deps + Python version constraint
+  uv.lock                 committed lockfile
+  prompt.txt              original AI-generation prompt (do not delete)
+  .env.example            template for required env vars
+  AGENTS.md               project-level AI agent directives
+  README.md               usage documentation
+
+--- 1.2 Entry Point and CLI Interface (analyze_pdf_gemini.py) ---
+
+The entire application is 79 lines, structured as a single main() function
+with no helper decomposition. The CLI signature is:
+
+  uv run analyze_pdf_gemini.py <pdf_url> "<analysis_prompt>"
+
+Execution flow:
+  1. Validate sys.argv length — exactly 2 positional args required.
+     Prints usage string and sys.exit(1) on mismatch.
+  2. Instantiate google.genai.Client with vertexai=True, reading
+     GOOGLE_CLOUD_PROJECT (required), GOOGLE_CLOUD_LOCATION (default:
+     "global"), and GEMINI_MODEL (default:
+     "publishers/google/models/gemini-3.1-pro-preview") from environment.
+  3. Download PDF via requests.get(pdf_url).
+     Calls raise_for_status() for HTTP error detection.
+  4. Pass raw PDF bytes inline to Gemini via
+     types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf").
+  5. Call client.models.generate_content() with the inline Part and the
+     user-supplied prompt string.
+  6. Print result.text to stdout.
+  7. Sanitize the URL's final path component as a filename, append a
+     YYYYMMDD_HHMMSS timestamp, and save the text to
+     ./reports/<safe_filename>_<timestamp>.txt.
+  8. Exception handling:
+       - requests.exceptions.RequestException → "Error downloading PDF: {e}"
+       - KeyError → "Missing required environment variable: {e}"
+       - Exception (broad catch-all) → "An error occurred: {e}"
+     All three paths call sys.exit(1).
+
+Notable implementation divergence from prompt.txt:
+  The original generation prompt (prompt.txt) specified a File API upload
+  flow with polling (client.files.upload, client.files.get, state polling).
+  The actual implementation replaced this with inline bytes
+  (types.Part.from_bytes). This is simpler but bypasses LlamaParse-style
+  document understanding and loses the File API's ability to handle very
+  large PDFs that exceed the inline context limit.
+
+--- 1.3 SDK and Authentication ---
+
+  Package:  google-genai >= 1.66.0
+  Auth:     Vertex AI ADC (vertexai=True flag on Client)
+  Model:    configurable via GEMINI_MODEL env var; defaults to
+            publishers/google/models/gemini-3.1-pro-preview
+  Location: configurable via GOOGLE_CLOUD_LOCATION; defaults to "global"
+
+The client is instantiated at runtime inside main(), so it cannot be
+tested without mocking. There is no module-level singleton.
+
+--- 1.4 Prompt Architecture ---
+
+The tool is prompt-agnostic. The user supplies any natural language prompt
+as the second CLI argument. There is no system prompt, no template, and no
+structured output schema. The prompt is passed verbatim as a plain string
+alongside the PDF bytes in the contents list.
+
+Strengths of this approach:
+  - Maximum flexibility; works for any document type and any task.
+  - Zero configuration overhead.
+
+Weaknesses:
+  - No domain-specific extraction optimisation (e.g., tables, financial
+    data, structured fields).
+  - No multi-stage reasoning (parse first, then summarise with a cheaper
+    model).
+  - The model receives the entire document in a single pass with no
+    structure awareness.
+
+--- 1.5 Report Saving ---
+
+  Directory: ./reports/ (created with os.makedirs, exist_ok=True)
+  Filename:  <sanitized_pdf_basename>_<YYYYMMDD_HHMMSS>.txt
+  Sanitization: re.sub(r"[^A-Za-z0-9_\-.]", "_", filename)
+  Encoding:  UTF-8
+
+If the URL's last path segment does not end with ".pdf", the filename
+falls back to "document.pdf". Query strings are stripped before basename
+extraction.
+
+--- 1.6 Dependencies (pyproject.toml) ---
+
+  Runtime:
+    google-genai >= 1.66.0   — Gemini SDK (Vertex AI + direct API)
+    python-dotenv >= 1.2.2   — loads .env into os.environ
+    requests >= 2.32.5       — HTTP download of PDF
+
+  Dev:
+    pytest >= 9.0.2          — test runner
+    ruff >= 0.15.5           — linter + formatter
+
+  Python: >= 3.11 (currently running 3.13 in dev venv)
+
+The dependency footprint is minimal: 3 runtime packages, no async
+framework, no LLM orchestration library, no PDF parsing library.
+
+--- 1.7 Test Structure (tests/) ---
+
+conftest.py:
+  Inserts the project root into sys.path so tests can import
+  analyze_pdf_gemini as a module.
+
+test_analyze.py — 5 test functions:
+
+  test_happy_path(mock_get, mock_client_cls, tmp_path)
+    Patches requests.get and genai.Client.
+    Calls mod.main() with a valid URL and prompt.
+    Asserts exactly one .txt file exists in tmp_path/reports/ and
+    its content equals the mocked result text.
+    Uses os.chdir(tmp_path) so report is written to a controlled location.
+
+  test_download_failure(mock_get, mock_client_cls)
+    requests.get raises ConnectionError.
+    Asserts SystemExit with code 1.
+
+  test_api_failure(mock_get, mock_client_cls)
+    Download succeeds; client.models.generate_content raises Exception.
+    Asserts SystemExit with code 1.
+
+  test_http_error(mock_get, mock_client_cls)
+    raise_for_status() raises requests.exceptions.HTTPError("404").
+    Asserts SystemExit with code 1.
+
+  test_missing_args()
+    sys.argv has only one element.
+    Asserts SystemExit with code 1.
+
+Helper: reload_main()
+  Uses importlib.reload to re-execute the module-level load_dotenv() and
+  env-var reads between tests, ensuring isolation.
+
+Test coverage assessment:
+  - All five major failure modes are covered.
+  - Happy path verifies filesystem output.
+  - No tests exercise report filename sanitization logic.
+  - No tests exercise the GOOGLE_CLOUD_LOCATION or GEMINI_MODEL defaults.
+  - No tests exercise KeyError (missing GOOGLE_CLOUD_PROJECT) — the
+    exception is caught but the reload_main() pattern always re-reads the
+    env var at module level with os.environ[], making it tricky to trigger
+    without patching os.environ.
+  - No integration or end-to-end tests (appropriate; cost-prohibitive).
+
+--- 1.8 Code Quality ---
+
+Formatting/linting: ruff (format + check) — both must pass before commit.
+Style guide: Google Python Style Guide enforced via AGENTS.md.
+Type hints: module-level constants are untyped; no function signatures have
+  type annotations (violates AGENTS.md's own stated requirement).
+Docstrings: main() has no docstring (violates AGENTS.md guidelines).
+Logging: uses print() throughout instead of the logging module.
+  AGENTS.md requires lazy %s formatting in logger calls, but since the
+  project uses print() there is no violation — though this is inconsistent
+  with the style guide's logging section.
+
+--- 1.9 What the Current Tool Does Well ---
+
+  1. Zero-friction setup. Three dependencies, one file, single command.
+  2. Supports arbitrary PDF URLs without local file handling complexity.
+  3. Uses inline bytes instead of File API, which eliminates polling and
+     upload latency for small-to-medium PDFs.
+  4. Report persistence is automatic with human-readable filenames.
+  5. Complete test isolation via mocking; no real API calls in tests.
+  6. Follows the "single-file tool" mandate in AGENTS.md rigorously.
+  7. ADC-based auth means no credential management for GCP users.
+  8. GEMINI_MODEL is configurable without code changes.
+
+================================================================================
+SECTION 2: GAPS AND LIMITATIONS VS A MULTI-STAGE LLAMAPARSE PIPELINE
+================================================================================
+
+--- 2.1 PDF Ingestion Quality ---
+
+Current approach:
+  Raw bytes are passed inline to Gemini as application/pdf. Gemini's native
+  PDF understanding works by rendering pages as images internally. It does
+  not extract structured text or tables — it "sees" the document visually.
+
+LlamaParse reference approach:
+  parse_mode="parse_page_with_agent" with model="gemini-3.1-pro" uses an
+  agentic loop to iteratively reason about each page, producing structured
+  Markdown output with semantic table extraction. It understands column
+  headers, multi-row spans, and complex layouts that visual rendering alone
+  misses.
+
+Gap: The current tool produces no structured intermediate representation.
+Complex tables, multi-column layouts, footnotes, and financial statement
+line items are at risk of being misread or ignored.
+
+--- 2.2 Table Handling ---
+
+Current approach:
+  Tables are included in whatever Gemini extracts visually from the PDF
+  bytes. There is no table-specific extraction step.
+
+LlamaParse reference approach:
+  Dedicated extract_tables step: calls parsing_result.aget_json(), then
+  parser.aget_tables() to download CSV files for every table in the
+  document. CSVs are converted to Markdown using pandas + tabulate.
+  These table representations are passed separately to the LLM prompt
+  template.
+
+Gap: The current tool will silently degrade on PDFs with complex tables
+(brokerage statements, financial reports, scientific data). There is no
+mechanism to verify table extraction fidelity.
+
+--- 2.3 Multi-Stage Architecture and Cost Optimisation ---
+
+Current approach:
+  Single model call. Gemini 3.1 Pro handles both PDF understanding and the
+  analysis prompt simultaneously. This is the most expensive path for
+  every invocation.
+
+LlamaParse reference approach:
+  Stage 1 — LlamaParse with Gemini 3.1 Pro: structured document parsing
+    (heavyweight, used once per document).
+  Stage 2 — Parallel text + table extraction (lightweight I/O operations).
+  Stage 3 — Gemini Flash for final summarization/analysis (cheap, fast).
+
+Gap: No cost tiering. Every query against every PDF hits the most capable
+(and expensive) model. For high-volume or repeated-query workflows, this
+is economically suboptimal.
+
+--- 2.4 Async and Parallelism ---
+
+Current approach:
+  Fully synchronous. Sequential: download → send → save. No concurrency.
+
+LlamaParse reference approach:
+  Event-driven async architecture (BrokerageStatementWorkflow) using the
+  `workflows` library. The extract_text and extract_tables steps both
+  listen on ParsingDoneEvent and execute in parallel. The ask_llm step
+  uses ctx.collect_events() to await both before proceeding.
+
+Gap: For documents with many tables or large text bodies, the current
+approach cannot parallelize extraction, which increases wall-clock latency.
+
+--- 2.5 Local File Support ---
+
+Current approach:
+  URL-only. There is no way to analyze a local PDF file.
+
+LlamaParse reference approach:
+  Accepts a local file path (input_file: str) passed to parser.aparse().
+
+Gap: Users with local PDFs must self-host or upload to a reachable URL
+before using the current tool.
+
+--- 2.6 Structured State and Intermediate Results ---
+
+Current approach:
+  No intermediate state. The single Gemini call produces output directly.
+  If the call fails, there is nothing to retry from.
+
+LlamaParse reference approach:
+  WorkflowState (Pydantic BaseModel) holds parsing_job_result,
+  extracted_text, and extracted_tables. Each step reads and writes to the
+  shared Context store. Failed steps return OutputEvent(error=...) without
+  losing previously completed state.
+
+Gap: No checkpoint/resume capability. A transient Gemini API error means
+restarting the entire pipeline including re-downloading the PDF.
+
+--- 2.7 Prompt Templating ---
+
+Current approach:
+  Raw user string passed directly to the model.
+
+LlamaParse reference approach:
+  Jinja2 Template with named slots: {{ extracted_text }} and
+  {{ extracted_tables }}. The template separates "main text" from
+  "tables" sections with clear headings, giving the LLM explicit
+  structural context.
+
+Gap: No separation of extracted content from analysis instruction. The
+model must infer document structure from raw bytes simultaneously with
+performing the analysis task.
+
+--- 2.8 Additional API Key Requirement ---
+
+LlamaParse requires a LLAMA_CLOUD_API_KEY from LlamaCloud. This is a
+third-party paid service with its own pricing tier. The current tool's
+zero-external-key advantage (only GCP ADC) would be partially lost.
+
+--- 2.9 Output Formats ---
+
+Current approach:
+  Plain text saved to ./reports/.
+
+LlamaParse reference approach:
+  Markdown (ResultType.MD) as the primary intermediate format. Tables
+  exported as CSV files. Final LLM output is text.
+
+Gap: No structured output options (JSON, Markdown with headings, CSV
+tables). This matters for downstream programmatic consumption.
+
+================================================================================
+SECTION 3: RECOMMENDED INTEGRATION STRATEGY
+================================================================================
+
+--- 3.1 Recommendation: Add --mode Flag (Additive, Not Replacement) ---
+
+Do NOT replace the current Gemini-native path. Instead, add LlamaParse
+as an optional --mode flag alongside the existing pipeline.
+
+Proposed CLI signatures:
+
+  # Existing behaviour (unchanged)
+  uv run analyze_pdf_gemini.py <pdf_url> "<prompt>"
+
+  # New LlamaParse mode (local file or URL)
+  uv run analyze_pdf_gemini.py --mode llamaparse <pdf_path_or_url> "<prompt>"
+
+  # Explicit gemini-native (future-proofing)
+  uv run analyze_pdf_gemini.py --mode gemini <pdf_url> "<prompt>"
+
+--- 3.2 Rationale ---
+
+  1. Backward compatibility. The existing CLI contract is documented in
+     README.md and referenced in AGENTS.md. Replacing it breaks any
+     existing scripts or workflows that call the current interface.
+
+  2. Different use cases. The Gemini-native path is better for:
+       - Quick one-off analyses where speed > accuracy.
+       - Users who do not want or cannot pay for a LlamaCloud API key.
+       - Simple PDFs without complex tables.
+
+     The LlamaParse path is better for:
+       - Financial statements, brokerage reports, scientific papers.
+       - PDFs with dense tables requiring high-fidelity extraction.
+       - Workflows where cost matters at scale (Flash for summarization).
+
+  3. Testability. Both paths can be independently tested by mocking
+     different sets of external calls.
+
+  4. Incremental rollout. The --mode flag allows the LlamaParse path to
+     be introduced experimentally without committing to it as default.
+
+  5. AGENTS.md principle: "keep the design simple and file-based." A
+     single-file tool with an optional mode flag is simpler than a full
+     multi-module workflow package reorganization.
+
+--- 3.3 Structural Options for Single-File vs Multi-File ---
+
+Option A: Remain single-file (analyze_pdf_gemini.py)
+  Pros: Matches AGENTS.md's explicit mandate ("no application framework
+        or server — keep the design simple and file-based").
+  Cons: With both pipelines, the file grows to ~200-300 lines. The async
+        workflow event machinery from LlamaIndex Workflows is verbose and
+        sits awkwardly in a single flat file.
+
+Option B: Refactor to a small package
+  Structure:
+    analyze_pdf_gemini.py       — CLI entry point (argparse, dispatch)
+    pipeline_gemini.py          — current Gemini-native pipeline
+    pipeline_llamaparse.py      — new LlamaParse async workflow
+    tests/
+      test_pipeline_gemini.py   — existing tests, renamed
+      test_pipeline_llamaparse.py — new tests for LlamaParse path
+  Pros: Cleaner separation; each pipeline is independently testable and
+        maintainable. Reduces cognitive load.
+  Cons: Requires updating AGENTS.md to reflect the new layout; slightly
+        more setup for contributors.
+
+Recommendation: Option B. The single-file constraint made sense for the
+initial 79-line tool. Adding a full async event-driven pipeline doubles
+or triples complexity; forcing it into one file would make the code
+harder to read, test, and maintain. Update AGENTS.md to reflect the new
+layout as part of the integration PR.
+
+================================================================================
+SECTION 4: KEY IMPLEMENTATION CONSIDERATIONS
+================================================================================
+
+--- 4.1 Dependency Additions ---
+
+Add to pyproject.toml via uv:
+
+  uv add llama-cloud-services          # LlamaParse SDK
+  uv add pandas tabulate               # table CSV → Markdown conversion
+  uv add jinja2                        # prompt templating
+  uv add "workflows>=..."              # LlamaIndex Workflows event engine
+                                       # (check exact package name; the demo
+                                       # imports from `workflows` which may be
+                                       # `llama-index-workflows` or a separate
+                                       # release of llama-index-core workflows)
+
+Optional (if staying on google-genai for Vertex AI auth in LlamaParse mode):
+  google-genai is already present; no change needed.
+
+Note on `workflows` package:
+  The demo imports `from workflows import Workflow, Context, step` and
+  `from workflows.events import StartEvent, Event, StopEvent`. This appears
+  to be a standalone `workflows` package separate from llama-index-core.
+  Verify the exact PyPI package name before adding. As of 2026-03-24 the
+  package may be `llama-index-workflows` or just `workflows`.
+
+--- 4.2 Environment Variables ---
+
+Existing (unchanged):
+  GOOGLE_CLOUD_PROJECT   required  — Vertex AI project
+  GOOGLE_CLOUD_LOCATION  optional  — default: "global"
+  GEMINI_MODEL           optional  — default: gemini-3.1-pro-preview
+
+New for LlamaParse mode:
+  LLAMA_CLOUD_API_KEY    required when --mode llamaparse
+                         — LlamaCloud API key from cloud.llamaindex.ai
+  LLAMAPARSE_MODEL       optional  — default: "gemini-3.1-pro"
+                         — LlamaParse backend model selection
+  SUMMARY_MODEL          optional  — default: "gemini-3-flash-preview"
+                         — Model for final summarization step
+
+Update .env.example to document these, clearly marked as only required
+for the LlamaParse mode.
+
+--- 4.3 Auth Divergence ---
+
+The reference demo uses GenAIClient() with no arguments, which falls back
+to GEMINI_API_KEY or GOOGLE_API_KEY environment variables (direct Gemini
+API, not Vertex AI). The current repo uses Vertex AI ADC (vertexai=True).
+
+For a consistent auth story:
+  - Keep the Gemini-native path using Vertex AI ADC (no change).
+  - For the LlamaParse path's final summarization step, also use Vertex AI:
+      GenAIClient(vertexai=True, project=..., location=...)
+  - Document that LlamaCloud uses its own API key (LLAMA_CLOUD_API_KEY),
+    which is separate from GCP auth.
+
+--- 4.4 Async Architecture in CLI Context ---
+
+The LlamaParse workflow is fully async. The CLI entry point must wrap it:
+
+  import asyncio
+  result = asyncio.run(run_workflow(input_file=...))
+
+This is straightforward but means the LlamaParse path cannot share the
+synchronous requests.get download logic. For URL inputs in LlamaParse
+mode, either:
+  a. Download the PDF to a temp file first (synchronously), then pass the
+     local path to parser.aparse().
+  b. Use aiohttp or httpx for async download.
+
+Option (a) is simpler and requires no new dependencies.
+
+--- 4.5 Test Strategy ---
+
+Tests for the LlamaParse pipeline path must mock:
+  - LlamaParse (llama_cloud_services.LlamaParse)
+  - LlamaParse.aparse() → returns a mock ParsingJobResult
+  - ParsingJobResult.aget_markdown() → returns mock text
+  - ParsingJobResult.aget_json() → returns mock JSON
+  - LlamaParse.aget_tables() → writes mock CSV files
+  - google.genai.Client.aio.models.generate_content() → returns mock
+    response with .text
+
+Key test scenarios to add:
+  test_llamaparse_happy_path      — full workflow → report saved
+  test_llamaparse_parse_failure   — parser.aparse() raises → sys.exit(1)
+  test_llamaparse_api_failure     — LLM call fails → sys.exit(1)
+  test_llamaparse_table_csv_error — malformed CSV → graceful skip, not crash
+  test_missing_llama_api_key      — LLAMA_CLOUD_API_KEY absent → sys.exit(1)
+  test_mode_flag_dispatch         — --mode gemini routes to Gemini pipeline
+                                    --mode llamaparse routes to LlamaParse
+
+Existing tests (test_happy_path, test_download_failure, etc.) remain
+unchanged — they test the Gemini-native path which is preserved.
+
+--- 4.6 Prompt Template Considerations ---
+
+The reference demo hard-codes a brokerage statement prompt in resources.py.
+For a general-purpose tool, the prompt template should:
+  1. Accept the user's analysis instruction as the <prompt> CLI argument.
+  2. Inject it into the Jinja2 template alongside extracted_text and
+     extracted_tables.
+  3. Allow the template itself to be overridden via a --template flag or
+     LLAMAPARSE_PROMPT_TEMPLATE env var for advanced users.
+
+Suggested default template:
+  # Document Text
+  {{ extracted_text }}
+
+  # Tables
+  {{ extracted_tables }}
+
+  ## Task
+  {{ user_prompt }}
+
+--- 4.7 Report Output for LlamaParse Mode ---
+
+Extend the report to include:
+  - The extracted Markdown text.
+  - The table CSVs (or their Markdown representations).
+  - The final LLM response.
+
+Optionally save these as separate files:
+  reports/<name>_<ts>_parsed.md     — LlamaParse Markdown output
+  reports/<name>_<ts>_tables.md     — extracted tables
+  reports/<name>_<ts>_analysis.txt  — final LLM summary
+
+--- 4.8 Backward Compatibility ---
+
+  - Existing CLI (two positional args, no --mode flag) continues to work
+    identically. Default mode is "gemini" when --mode is omitted.
+  - No changes to existing env vars.
+  - Existing tests pass without modification.
+  - AGENTS.md updated to document new layout and new env vars.
+  - README.md updated with LlamaParse mode usage examples.
+
+================================================================================
+SECTION 5: RISKS AND TRADE-OFFS
+================================================================================
+
+--- 5.1 Dependency Weight ---
+
+Current: 3 lightweight runtime packages.
+After integration: adds llama-cloud-services (which pulls in
+llama-index-core and several transitive dependencies), pandas, tabulate,
+jinja2, and the workflows package. The dependency graph grows significantly.
+
+Mitigation: Use optional dependency groups in pyproject.toml so that users
+who only need the Gemini-native path are not forced to install LlamaParse
+and its dependencies.
+
+  [project.optional-dependencies]
+  llamaparse = [
+      "llama-cloud-services>=0.6.89",
+      "pandas>=2.3.3",
+      "tabulate>=0.9.0",
+      "jinja2>=3.0",
+  ]
+
+Then users install with: uv sync --extra llamaparse
+And the workflows package is added to the same optional group.
+
+--- 5.2 External Service Dependency ---
+
+LlamaParse is a commercial service (cloud.llamaindex.ai). It introduces:
+  - Network dependency on LlamaCloud infrastructure.
+  - Pricing per page parsed (beyond free tier).
+  - Rate limits that could throttle batch processing.
+  - Potential API changes breaking the integration.
+
+Mitigation: Clearly document in README that --mode llamaparse requires a
+LlamaCloud account and may incur costs. Treat the Gemini-native path as
+the primary supported path.
+
+--- 5.3 Async Test Complexity ---
+
+Async workflow steps require async-aware test patterns. The existing test
+pattern (importlib.reload + synchronous patching) does not directly
+apply to async coroutines.
+
+Options:
+  a. Use pytest-asyncio and async test functions.
+     Requires adding pytest-asyncio to dev dependencies.
+  b. Wrap async calls with asyncio.run() in tests to keep synchronous test
+     style. This is simpler but cannot test mid-coroutine state.
+  c. Test only the CLI entry point (which calls asyncio.run()) with
+     synchronous mocking at the boundary.
+
+AGENTS.md says "Do not add test dependencies beyond pytest." This restricts
+option (a) unless the rule is updated. Option (c) is the path of least
+resistance and aligns with the existing mock-at-boundary approach.
+
+--- 5.4 `workflows` Package Stability ---
+
+The `workflows` package imported in the reference demo is not a widely-known
+standalone package. It may be a pre-release or internal LlamaIndex package.
+If it is not on PyPI or changes rapidly, the integration could break.
+
+Mitigation: Investigate the exact package before committing. If unstable,
+consider reimplementing the parallel steps using asyncio.gather() directly
+without the event-driven framework:
+
+  async def run_llamaparse_pipeline(file_path, user_prompt):
+      result = await parser.aparse(file_path)
+      text_task = asyncio.create_task(extract_text(result))
+      tables_task = asyncio.create_task(extract_tables(result, parser))
+      text, tables = await asyncio.gather(text_task, tables_task)
+      return await summarize(text, tables, user_prompt, llm)
+
+This removes the `workflows` dependency entirely while preserving the
+parallel extraction pattern.
+
+--- 5.5 Python Version Compatibility ---
+
+The reference demo requires Python >= 3.13 (its pyproject.toml).
+The current repo requires Python >= 3.11.
+
+llama-cloud-services may have its own version floor. Verify compatibility
+before setting the Python constraint. If llama-cloud-services requires
+3.13, either:
+  a. Bump the project minimum to 3.13 (matches the dev venv already).
+  b. Pin a compatible older version of llama-cloud-services.
+
+Option (a) is simpler and the dev venv already runs 3.13.
+
+--- 5.6 File API vs Inline Bytes in Gemini-Native Path ---
+
+The current implementation passes PDF bytes inline. Large PDFs
+(> a few MB) may hit context window or request size limits. The original
+prompt.txt specified the File API (upload + poll) precisely to avoid this.
+
+This is an existing limitation independent of the LlamaParse integration.
+If large PDF support is needed for the Gemini-native path, the File API
+approach from prompt.txt should be restored as a separate fix.
+
+--- 5.7 LlamaParse Model String Format ---
+
+The reference demo uses model="gemini-3.1-pro" in LlamaParse(), while the
+current tool uses the full Vertex AI model string
+"publishers/google/models/gemini-3.1-pro-preview". LlamaParse's
+model parameter uses its own string format (short names), not the Vertex
+AI resource path format. These must not be confused when parameterizing
+LLAMAPARSE_MODEL.
+
+================================================================================
+SECTION 6: IMPLEMENTATION PLAN SUMMARY
+================================================================================
+
+Phase 1 — Restructure (no new features)
+  - Refactor analyze_pdf_gemini.py into:
+      analyze_pdf_gemini.py      CLI entry point with argparse
+      pipeline_gemini.py         extracted Gemini-native pipeline functions
+  - Update tests to import from pipeline_gemini.py.
+  - All existing tests pass. No functional change.
+  - Commit: "refactor: extract Gemini pipeline into separate module"
+
+Phase 2 — LlamaParse Pipeline
+  - Add pipeline_llamaparse.py with async workflow.
+  - Use asyncio.gather() instead of the `workflows` event bus (avoids the
+    unstable dependency).
+  - Add LLAMA_CLOUD_API_KEY support.
+  - Update .env.example.
+  - Add test_pipeline_llamaparse.py with mocked external calls.
+  - Commit: "feat: add LlamaParse pipeline for structured PDF extraction"
+
+Phase 3 — CLI Integration
+  - Add --mode {gemini,llamaparse} flag to analyze_pdf_gemini.py (default: gemini).
+  - For llamaparse mode: download URL to tmp file, then pass to pipeline.
+  - Update README with new usage examples.
+  - Add test_mode_dispatch tests.
+  - Commit: "feat: add --mode flag to dispatch between Gemini and LlamaParse paths"
+
+Phase 4 — Optional Dependencies
+  - Move LlamaParse-specific deps to optional group in pyproject.toml.
+  - Update AGENTS.md with new layout, env vars, and install instructions.
+  - Commit: "chore: make LlamaParse deps optional, update AGENTS.md"
+
+================================================================================
+END OF REPORT
+================================================================================

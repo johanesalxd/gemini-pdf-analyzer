@@ -1,0 +1,646 @@
+================================================================================
+COMPREHENSIVE VERIFICATION AUDIT REPORT
+gemini-pdf-analyzer — LlamaParse Integration Build
+Date: 2026-03-24
+Auditor: OpenCode automated audit
+================================================================================
+
+
+================================================================================
+SECTION 1: FILE STRUCTURE CHECK
+================================================================================
+
+Expected files verified against repository root and tests/ directory:
+
+  FILE                                STATUS
+  ----------------------------------- ------
+  analyze_pdf_gemini.py               PASS   (60 lines)
+  pipeline_gemini.py                  PASS   (87 lines)
+  pipeline_llamaparse.py              PASS   (232 lines)
+  tests/test_pipeline_gemini.py       PASS   (84 lines)
+  tests/test_pipeline_llamaparse.py   PASS   (116 lines)
+  tests/conftest.py                   PASS   (5 lines)
+  .env.example                        PASS   (14 lines)
+  README.md                           PASS   (108 lines)
+  AGENTS.md                           PASS   (present at repo root)
+  pyproject.toml                      PASS   (42 lines)
+
+Additional files present (expected):
+  prompt.txt    -- original AI generation prompt (preserved per AGENTS.md)
+  uv.lock       -- committed lockfile (correct per AGENTS.md)
+  reports/      -- output directory (gitignored except .gitkeep)
+
+SECTION 1 VERDICT: PASS — all expected files present
+
+
+================================================================================
+SECTION 2: CODE QUALITY AUDIT
+================================================================================
+
+Checked against AGENTS.md coding standards.
+
+--------------------------------------------------------------------------------
+2.1 analyze_pdf_gemini.py
+--------------------------------------------------------------------------------
+
+TYPE HINTS
+  - main() -> None: correct, no args                                    PASS
+  - No typing imports from `typing` module                              PASS
+
+DOCSTRINGS
+  - main(): single-line docstring, no Args/Returns/Raises sections
+    Line 20: """Parse CLI arguments and dispatch to the appropriate pipeline."""
+    ASSESSMENT: Acceptable. Function has no parameters and no return
+    value. The only failure mode delegates entirely to the sub-pipelines
+    which document their own SystemExit raises. Borderline acceptable
+    but could add a Raises: section noting ImportError -> SystemExit.   MINOR
+
+LOGGING
+  - No logger used; only print() calls throughout. Consistent with the
+    rest of the codebase (no logger instantiation in this file).        PASS
+
+ERROR HANDLING
+  - ImportError caught specifically before broad fallback (no broad
+    Exception present in this file).                                    PASS
+
+NAMING
+  - main(): snake_case                                                  PASS
+  - No constants in this file                                           N/A
+
+IMPORTS
+  - stdlib group: argparse, sys                                         PASS
+  - third-party group: dotenv                                           PASS
+  - local: pipeline_* imported lazily inside function body (intentional
+    design for optional dependency isolation)                           PASS
+  - Alphabetical order within groups                                    PASS
+
+LINE LENGTH (ruff line-length = 100)
+  - All lines within limit                                              PASS
+
+ISSUES FOUND: 1 minor
+  - analyze_pdf_gemini.py:20 — main() docstring missing Raises: section
+    for the ImportError -> SystemExit(1) path.
+
+--------------------------------------------------------------------------------
+2.2 pipeline_gemini.py
+--------------------------------------------------------------------------------
+
+TYPE HINTS
+  - run(pdf_url: str, prompt: str) -> None                             PASS
+  - _save_report(pdf_url: str, text: str) -> str                       PASS
+  - No Optional/List/Dict/Union from typing imported                    PASS
+
+DOCSTRINGS
+  - run(): Google-style with Args: and Raises: sections                PASS
+  - _save_report(): Google-style with Args: and Returns: sections      PASS
+  - Module docstring present                                            PASS
+
+LOGGING
+  - No logger instantiated; all output via print(). Consistent pattern.
+  - ISSUE: print() calls use f-strings for interpolation:
+    pipeline_gemini.py:35  print(f"Downloading {pdf_url}...")
+    pipeline_gemini.py:39  print(f"Downloaded {len(pdf_bytes):,} bytes. Sending to {gemini_model}...")
+    pipeline_gemini.py:57  print(f"Error downloading PDF: {e}")
+    pipeline_gemini.py:60  print(f"Missing required environment variable: {e}")
+    pipeline_gemini.py:63  print(f"An error occurred: {e}")
+    pipeline_gemini.py:86  print(f"Report saved to {report_path}")
+    ASSESSMENT: AGENTS.md states "Use %s lazy formatting in log calls.
+    Do not use f-strings in log statements." These are print() calls,
+    NOT logger calls. The rule as written applies to log statements
+    (logger.info/error etc.). Using f-strings in print() is not
+    prohibited by the standard. However, there is no logger at all in
+    this file — if the intent is for all output to follow the lazy
+    format rule, these would need conversion to logger calls.
+    Flagging as ADVISORY — not a standards violation given print() usage. ADVISORY
+
+ERROR HANDLING
+  - requests.exceptions.RequestException caught first              PASS
+  - KeyError caught second (specific)                                   PASS
+  - broad Exception caught last with # noqa: BLE001                    PASS
+  - Ordering: specific before broad                                     PASS
+
+NAMING
+  - run(): snake_case                                                   PASS
+  - _save_report(): snake_case with leading underscore (private)       PASS
+  - No module-level constants                                           N/A
+
+IMPORTS
+  - stdlib: datetime, os, re                                            PASS
+  - third-party: google.genai, requests, google.genai.types             PASS
+  - No local imports                                                    N/A
+  - Alphabetical within groups                                          PASS
+
+LINE LENGTH
+  - pipeline_gemini.py:27:
+    gemini_model = os.getenv("GEMINI_MODEL", "publishers/google/models/gemini-3.1-pro-preview")
+    Length: 92 chars — within ruff line-length = 100                   PASS
+
+ISSUES FOUND: 0 hard violations; 1 advisory (print vs logger)
+
+--------------------------------------------------------------------------------
+2.3 pipeline_llamaparse.py
+--------------------------------------------------------------------------------
+
+TYPE HINTS
+  - run(pdf_source: str, prompt: str) -> None                          PASS
+  - _run_async(pdf_source: str, prompt: str) -> None                   PASS
+  - _download_to_tmp(url: str) -> str                                  PASS
+  - _run_pipeline(local_path: str, user_prompt: str, original_source: str) -> None  PASS
+  - _extract_text(parsing_result) -> str
+    pipeline_llamaparse.py:156 — missing type annotation on parsing_result,
+    uses # type: ignore[type-arg] comment. LlamaParse result type is not
+    easily typed without importing internal classes. Acceptable with the
+    type: ignore comment.                                               MINOR
+  - _extract_tables(parsing_result, parser) -> str
+    pipeline_llamaparse.py:168 — same as above.                        MINOR
+  - _save_reports(): all args typed as str                              PASS
+  - No Optional/List/Dict/Union from typing imported                    PASS
+  - list[str] used (line 179) — correct modern syntax                  PASS
+
+DOCSTRINGS
+  - Module docstring: present                                           PASS
+  - run(): Google-style with Args: and Raises:                         PASS
+  - _run_async(): single-line only, no Args/Returns
+    pipeline_llamaparse.py:53 — private helper, < 5 statements at top
+    level, acceptable per AGENTS.md ("Optional for short private
+    helpers (< 5 statements, obvious intent)") — however the function
+    is more than 5 statements.                                          MINOR
+  - _download_to_tmp(): single-line docstring only
+    pipeline_llamaparse.py:73 — private, but > 5 statements. Missing
+    Args:/Returns: sections.                                            MINOR
+  - _run_pipeline(): no docstring at all
+    pipeline_llamaparse.py:89 — private, but complex (> 5 statements).
+    Should have at minimum a one-liner.                                 MINOR
+  - _extract_text(): single-line                                        PASS (private, obvious)
+  - _extract_tables(): single-line                                      PASS (private, obvious)
+  - _save_reports(): Google-style with Args:                            PASS
+
+LOGGING
+  - Same pattern as pipeline_gemini.py: print() with f-strings.
+  - Same advisory applies.                                              ADVISORY
+
+ERROR HANDLING
+  - run(): catches SystemExit first (re-raises), then broad Exception   PASS
+  - _download_to_tmp(): catches requests.exceptions.RequestException
+    specifically before any broad fallback                              PASS
+  - _run_pipeline(): LlamaParse parse failure caught with broad
+    Exception at line 115 (no more-specific exception available from
+    LlamaParse API — acceptable with # noqa: BLE001)                   PASS
+  - _run_pipeline(): Gemini failure at line 145 — broad Exception
+    (same justification)                                                PASS
+  - _extract_text() and _extract_tables(): broad Exception with
+    degraded-mode fallback (returns empty string / placeholder) —
+    acceptable for non-fatal extraction helpers                        PASS
+
+NAMING
+  - All private helpers: _leading_underscore snake_case                PASS
+  - _DEFAULT_TEMPLATE: UPPER_SNAKE_CASE constant                       PASS
+  - Local variables: snake_case                                         PASS
+
+IMPORTS
+  - stdlib: asyncio, datetime, os, re, tempfile, pathlib.Path          PASS
+  - third-party: google.genai, requests, jinja2.Template,
+    llama_cloud_services.LlamaParse,
+    llama_cloud_services.parse.base.ResultType                         PASS
+  - pandas and io imported lazily inside _extract_tables (lines 170-172)
+    ISSUE: Lazy import inside a function body for pandas/io is
+    non-standard. AGENTS.md import ordering rule applies to module-
+    level imports. The lazy import of pandas avoids ImportError when
+    the llamaparse extra is not installed — this is a deliberate design
+    choice and is acceptable. However, io is a stdlib module and could
+    be at module level without cost.                                    ADVISORY
+  - Alphabetical within groups: PASS for module-level imports          PASS
+
+LINE LENGTH
+  - pipeline_llamaparse.py:186:
+    tables_md_parts.append(f"### Table {i + 1}\n\n{df.to_markdown(index=False)}")
+    Length: ~87 chars — within limit                                   PASS
+  - All other lines within 100 char limit                              PASS
+
+ISSUES FOUND: 4 minor (untyped params with type: ignore, missing
+docstring sections on private helpers); 2 advisory (print vs logger,
+lazy io import)
+
+
+================================================================================
+SECTION 3: TEST COVERAGE AUDIT
+================================================================================
+
+--------------------------------------------------------------------------------
+3.1 tests/test_pipeline_gemini.py  (5 tests)
+--------------------------------------------------------------------------------
+
+HAPPY PATH
+  test_happy_path: mocks requests.get + genai.Client, changes to
+  tmp_path, calls mod.run(), asserts report file created and content
+  matches.                                                              PASS
+
+FAILURE MODES
+  test_download_failure: ConnectionError -> SystemExit(1)              PASS
+  test_api_failure: generate_content raises Exception -> SystemExit(1) PASS
+  test_http_error: raise_for_status raises HTTPError -> SystemExit(1)  PASS
+  test_missing_env_var: removes GOOGLE_CLOUD_PROJECT -> SystemExit(1)  PASS
+
+GAPS / UNCOVERED BRANCHES
+  1. _save_report() is tested indirectly via test_happy_path (file is
+     created and read back). No dedicated test for _save_report filename
+     sanitization (the re.sub logic). The branch where filename does not
+     end in .pdf (fallback to "document.pdf") is untested.
+     AGENTS.md testing philosophy: "tests document how code works
+     internally" — the sanitization branch is a non-trivial internal
+     decision path.                                                     GAP (minor)
+
+  2. No test for GOOGLE_CLOUD_LOCATION or GEMINI_MODEL env var
+     overrides — but these have defaults and are not failure paths, so
+     omission is acceptable.                                            ACCEPTABLE
+
+  3. sys.path insertion at line 11 duplicates conftest.py logic.
+     Not a coverage gap, but redundant.                                 STYLE
+
+STANDARDS COMPLIANCE
+  - All external I/O mocked (requests.get, genai.Client)               PASS
+  - tmp_path fixture used for filesystem writes                         PASS
+  - pytest.raises(SystemExit) used for sys.exit() assertions           PASS
+  - Bare assert statements used                                         PASS
+  - No unittest.TestCase classes — standalone functions                 PASS
+
+SECTION 3.1 VERDICT: PASS with 1 minor gap
+
+--------------------------------------------------------------------------------
+3.2 tests/test_pipeline_llamaparse.py  (6 tests)
+--------------------------------------------------------------------------------
+
+HAPPY PATH
+  test_llamaparse_happy_path_url: URL path with mocked download,
+  LlamaParse, and Gemini. Asserts analysis .txt report written.        PASS
+
+  NOTE: The happy path tests the URL branch (_download_to_tmp called).
+  The local-file branch (pdf_source is a file path, not URL) is not
+  tested. In _run_async lines 55-60, when pdf_source does not start
+  with http/https, it is used directly without downloading. This branch
+  is entirely untested.                                                 GAP (moderate)
+
+FAILURE MODES
+  test_llamaparse_missing_api_key: deletes LLAMA_CLOUD_API_KEY ->
+  SystemExit(1)                                                         PASS
+
+  test_llamaparse_parse_failure: parser.aparse raises Exception ->
+  SystemExit(1)                                                         PASS
+
+  test_llamaparse_download_failure: requests.get raises
+  ConnectionError -> SystemExit(1)                                      PASS
+
+  test_llamaparse_gemini_failure: generate_content raises Exception ->
+  SystemExit(1)                                                         PASS
+
+  test_mode_dispatch_gemini: CLI dispatch test — patches pipeline_gemini.run
+  and verifies main() routes --mode gemini correctly.                  PASS
+
+GAPS / UNCOVERED BRANCHES
+  1. Local file path branch in _run_async (lines 58-60) is untested.
+     A test with TEST_LOCAL path ("/tmp/test_statement.pdf") defined
+     in the file but never used would cover this.                       GAP (moderate)
+
+  2. test_mode_dispatch_gemini tests --mode gemini dispatch only. There
+     is no test for --mode llamaparse dispatch (the ImportError path
+     in analyze_pdf_gemini.py line 49-51 when llamaparse is not
+     installed is entirely untested).                                    GAP (minor)
+
+  3. GOOGLE_CLOUD_PROJECT missing env var not tested for the llamaparse
+     pipeline (_run_pipeline lines 98-103 checks and exits).           GAP (minor)
+
+  4. _extract_text() fallback path (aget_markdown raises Exception,
+     returns "") is not tested.                                         GAP (minor)
+
+  5. _extract_tables() multiple sub-paths not tested:
+     a. Empty table_data (returns "(no tables found)")
+     b. CSV parse failure (appends raw CSV block)
+     c. aget_json raises Exception (returns "(table extraction failed)")
+     All are degraded-mode fallbacks, acceptable to leave untested given
+     AGENTS.md philosophy ("Tests document how code works internally,
+     not metrics for coverage percentages").                            ACCEPTABLE
+
+  6. _save_reports() filename sanitization branch (non-.pdf source)
+     not tested — same gap as pipeline_gemini.                         GAP (minor)
+
+  7. TEST_LOCAL = "/tmp/test_statement.pdf" is defined as a constant
+     but never used in any test. Dead test constant.                    STYLE
+
+  8. The tmp_path fixture is used in the happy path test, but the
+     mock_download fixture does not prevent the real temp file from
+     being created. In _download_to_tmp, tempfile.NamedTemporaryFile
+     is called after requests.get — the test does create a real temp
+     file. This is acceptable (it is cleaned up by the finally block)
+     but is worth noting.                                               NOTE
+
+STANDARDS COMPLIANCE
+  - All external I/O mocked (requests.get, LlamaParse, genai.Client)   PASS
+  - tmp_path fixture used for report filesystem writes                  PASS
+  - pytest.raises(SystemExit) used correctly                            PASS
+  - Bare assert statements                                              PASS
+  - monkeypatch used for env vars (correct approach)                    PASS
+  - autouse fixture for required env vars                               PASS
+
+SECTION 3.2 VERDICT: PASS with 1 moderate gap (local file path branch
+untested) and 3 minor gaps
+
+
+================================================================================
+SECTION 4: README ACCURACY
+================================================================================
+
+CLI USAGE vs. analyze_pdf_gemini.py argparse setup
+
+  README line 37:
+    uv run analyze_pdf_gemini.py <pdf_url> "<analysis_prompt>"
+  Actual argparse (analyze_pdf_gemini.py:39-40):
+    positional: pdf_source, prompt
+    optional: --mode {gemini,llamaparse}, default=gemini
+  ASSESSMENT: The README usage is technically correct (positional args
+  work), but it does not document the --mode flag in the primary Usage
+  section. The LlamaParse section below does show --mode. The main
+  Usage section should reference --mode for completeness.              MINOR
+
+  README line 74-75 (LlamaParse usage):
+    uv run analyze_pdf_gemini.py --mode llamaparse statement.pdf "..."
+    uv run analyze_pdf_gemini.py --mode llamaparse https://... "..."
+  Matches actual argparse setup.                                       PASS
+
+ENVIRONMENT VARIABLES — main section (README lines 50-54)
+
+  Variable              README Default                    Code Default
+  ----------------      --------------------------------  ----------------------------
+  GOOGLE_CLOUD_PROJECT  required (no default)             os.environ["GOOGLE_CLOUD_PROJECT"] (KeyError on missing)
+  GOOGLE_CLOUD_LOCATION global                            os.getenv("GOOGLE_CLOUD_LOCATION", "global")
+  GEMINI_MODEL          publishers/google/models/...      os.getenv("GEMINI_MODEL", "publishers/google/models/gemini-3.1-pro-preview")
+
+  All three match .env.example and pipeline_gemini.py exactly.        PASS
+
+ENVIRONMENT VARIABLES — LlamaParse section (README lines 87-92)
+
+  Variable                    README Default           Code Default (pipeline_llamaparse.py)
+  -------------------------   ----------------------   -------------------------------------
+  LLAMA_CLOUD_API_KEY         required                 os.environ.get() — exits if missing (line 91-94)
+  LLAMAPARSE_MODEL            gemini-3.1-pro           os.getenv("LLAMAPARSE_MODEL", "gemini-3.1-pro")   line 96
+  SUMMARY_MODEL               gemini-3-flash-preview   os.getenv("SUMMARY_MODEL", "gemini-3-flash-preview") line 97
+  LLAMAPARSE_PROMPT_TEMPLATE  built-in                 os.getenv("LLAMAPARSE_PROMPT_TEMPLATE", _DEFAULT_TEMPLATE) line 125
+
+  .env.example includes all four variables. README matches code.       PASS
+
+DEPRECATION NOTICE (README lines 94-98)
+  States: llama-cloud-services deprecated, maintained until May 1, 2026.
+  Confirmed by runtime warning in pytest output:
+    DeprecationWarning: This package (llama-cloud-services) is deprecated
+    and will be maintained until May 1, 2026. Please migrate to the new
+    package: pip install llama-cloud>=1.0
+  README deprecation notice is accurate.                               PASS
+
+OUTPUTS SECTION
+  README documents three output files for LlamaParse mode:
+    *_parsed.md, *_tables.md, *_analysis.txt
+  Matches _save_reports() in pipeline_llamaparse.py lines 218-227.    PASS
+
+HOW IT WORKS (README lines 8-12)
+  Describes the Gemini-native flow only. Does not mention LlamaParse
+  flow in this section. The LlamaParse section below covers it.
+  Acceptable since the How it works section describes the default mode. ACCEPTABLE
+
+SECTION 4 VERDICT: PASS with 1 minor issue (primary Usage section
+omits --mode flag)
+
+
+================================================================================
+SECTION 5: pyproject.toml AUDIT
+================================================================================
+
+PYTHON VERSION CONSTRAINT
+  pyproject.toml line 5: requires-python = ">=3.13"
+  AGENTS.md states: "Python: 3.11+ (target). Currently running 3.13 in the dev venv."
+  README states: "Python 3.11+"
+  ISSUE: The constraint >=3.13 is stricter than the documented target
+  of 3.11+. The README promises 3.11+ compatibility but pyproject.toml
+  will refuse to install on Python 3.11 or 3.12. These three sources
+  are inconsistent.
+  RECOMMENDATION: Either:
+    a) Update to requires-python = ">=3.11" to match AGENTS.md target, or
+    b) Update AGENTS.md and README to document 3.13+ as the requirement.
+  This is a real inconsistency — users on Python 3.11/3.12 following
+  the README would encounter an installation error.                    FAIL
+
+OPTIONAL DEPENDENCY GROUP (llamaparse extra)
+  pyproject.toml lines 13-18:
+    [project.optional-dependencies]
+    llamaparse = [llama-cloud-services, pandas, tabulate, jinja2]
+  Matches uv sync --extra llamaparse documented in AGENTS.md and README. PASS
+
+SCRIPTS ENTRY POINT
+  pyproject.toml lines 24-25:
+    [project.scripts]
+    analyze-pdf = "analyze_pdf_gemini:main"
+  Provides analyze-pdf CLI command after install. README uses
+  `uv run analyze_pdf_gemini.py` (script invocation, not entry point).
+  Both are valid. The entry point is correctly wired to main().        PASS
+
+RUNTIME DEPENDENCIES
+  google-genai>=1.66.0  — used by both pipelines                      PASS
+  python-dotenv>=1.2.2  — used in analyze_pdf_gemini.py (load_dotenv) PASS
+  requests>=2.32.5      — used by both pipelines                      PASS
+  jinja2>=3.0           — in llamaparse extra (pipeline_llamaparse.py line 14) PASS
+  pandas>=2.3.3         — in llamaparse extra (lazy import in _extract_tables) PASS
+  tabulate>=0.9.0       — required by pandas.DataFrame.to_markdown()  PASS
+  llama-cloud-services>=0.6.89 — llamaparse extra                     PASS
+
+  NOTE: anyio is not listed but pytest-anyio shows in the test session.
+  anyio>=4.12.1 appears to be a transitive dependency (via google-genai
+  or llama-cloud-services) — no action needed.                         NOTE
+
+RUFF CONFIGURATION
+  line-length = 100 (overrides ruff default of 88)
+  AGENTS.md states: "Maximum line length: 88 characters (ruff default)"
+  ISSUE: AGENTS.md documents 88 chars but pyproject.toml configures 100.
+  The ruff config takes precedence at runtime. Code is validated against
+  100 chars, not 88. The standards document is inaccurate.
+  RECOMMENDATION: Update AGENTS.md line-length to 100 to match the
+  actual enforced limit.                                               FAIL (standards doc mismatch)
+
+DEV DEPENDENCIES
+  pytest>=9.0.2   PASS
+  ruff>=0.15.5    PASS
+
+BUILD SYSTEM
+  hatchling with explicit wheel includes listing all three source files. PASS
+
+SECTION 5 VERDICT: FAIL — 2 issues:
+  1. requires-python = ">=3.13" conflicts with documented 3.11+ target
+  2. ruff line-length = 100 conflicts with AGENTS.md stating 88 chars
+
+
+================================================================================
+SECTION 6: LINTING AND TESTS (VERBATIM OUTPUT)
+================================================================================
+
+--------------------------------------------------------------------------------
+6.1 uv run ruff check .
+--------------------------------------------------------------------------------
+
+  All checks passed!
+
+VERDICT: PASS
+
+--------------------------------------------------------------------------------
+6.2 uv run ruff format --check .
+--------------------------------------------------------------------------------
+
+  6 files already formatted
+
+VERDICT: PASS
+
+--------------------------------------------------------------------------------
+6.3 uv run pytest tests/ -v
+--------------------------------------------------------------------------------
+
+  ============================= test session starts ==============================
+  platform darwin -- Python 3.13.9, pytest-9.0.2, pluggy-1.6.0 -- /Users/johanesalxd/Developer/git/gemini-pdf-analyzer/.venv/bin/python3
+  cachedir: .pytest_cache
+  rootdir: /Users/johanesalxd/Developer/git/gemini-pdf-analyzer
+  configfile: pyproject.toml
+  plugins: anyio-4.12.1
+  collecting ... collected 11 items
+
+  tests/test_pipeline_gemini.py::test_happy_path PASSED                    [  9%]
+  tests/test_pipeline_gemini.py::test_download_failure PASSED              [ 18%]
+  tests/test_pipeline_gemini.py::test_api_failure PASSED                   [ 27%]
+  tests/test_pipeline_gemini.py::test_http_error PASSED                    [ 36%]
+  tests/test_pipeline_gemini.py::test_missing_env_var PASSED               [ 45%]
+  tests/test_pipeline_llamaparse.py::test_llamaparse_happy_path_url PASSED [ 54%]
+  tests/test_pipeline_llamaparse.py::test_llamaparse_missing_api_key PASSED [ 63%]
+  tests/test_pipeline_llamaparse.py::test_llamaparse_parse_failure PASSED  [ 72%]
+  tests/test_pipeline_llamaparse.py::test_llamaparse_download_failure PASSED [ 81%]
+  tests/test_pipeline_llamaparse.py::test_llamaparse_gemini_failure PASSED [ 90%]
+  tests/test_pipeline_llamaparse.py::test_mode_dispatch_gemini PASSED      [100%]
+
+  =============================== warnings summary ===============================
+  pipeline_llamaparse.py:15
+    /Users/johanesalxd/Developer/git/gemini-pdf-analyzer/pipeline_llamaparse.py:15: DeprecationWarning: This package (llama-cloud-services) is deprecated and will be maintained until May 1, 2026. Please migrate to the new package: pip install llama-cloud>=1.0 (https://github.com/run-llama/llama-cloud-py). The new package provides the same functionality with improved performance and support.
+      from llama_cloud_services import LlamaParse
+
+  -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+  ======================== 11 passed, 1 warning in 1.83s =========================
+
+VERDICT: PASS — 11/11 tests passed, 1 expected DeprecationWarning
+(llama-cloud-services, documented in README)
+
+
+================================================================================
+SECTION 7: CONSOLIDATED FINDINGS SUMMARY
+================================================================================
+
+AUDIT AREA                         VERDICT   NOTES
+---------------------------------  --------  ----------------------------------
+1. File Structure                  PASS      All 10 expected files present
+2. Code Quality — analyze_pdf      PASS      1 minor docstring gap
+2. Code Quality — pipeline_gemini  FAIL      BUG: result.text (str|None) -> str
+2. Code Quality — pipeline_llama   FAIL      BUG: result.text (str|None) -> str
+                                             4 minor: untyped params, docs
+3. Test Coverage — gemini          PASS      1 minor gap (_save_report branch)
+3. Test Coverage — llamaparse      PASS      1 moderate + 3 minor gaps
+4. README Accuracy                 PASS      1 minor: Usage omits --mode flag
+5. pyproject.toml — python ver     FAIL      >=3.13 vs documented 3.11+ target
+5. pyproject.toml — ruff length    FAIL      100 chars enforced, 88 documented
+6. ruff check                      PASS      Zero violations
+6. ruff format --check             PASS      All files formatted
+6. pytest                          PASS      11/11 passed, 1 expected warning
+
+OVERALL BUILD HEALTH: CONDITIONAL PASS
+  - All automated checks (ruff, pytest) pass cleanly
+  - Two latent type bugs found via LSP (result.text str|None not guarded)
+  - Two documentation/configuration inconsistencies require resolution
+  - Test gaps are minor and within acceptable thresholds per AGENTS.md
+
+
+================================================================================
+SECTION 8: PRIORITIZED RECOMMENDATIONS
+================================================================================
+
+PRIORITY 0 — Bugs (type safety violations caught by LSP / static analysis)
+
+  BUG-1: Nullable result.text passed as str to _save_report
+    pipeline_gemini.py:48   output_text = result.text
+    pipeline_gemini.py:54   _save_report(pdf_url, output_text)
+    _save_report signature:  text: str
+    The google-genai SDK types result.text as str | None. If the model
+    returns no text content, output_text is None and the call to
+    _save_report fails the type contract (LSP: "str | None is not
+    assignable to str"). At runtime this would also cause open().write()
+    to raise TypeError.
+    ACTION: Guard before calling _save_report:
+      output_text = result.text or ""
+    Or raise an explicit error when result.text is None before saving.
+
+  BUG-2: Nullable result.text passed as str to _save_reports
+    pipeline_llamaparse.py:144  output_text = result.text
+    pipeline_llamaparse.py:153  _save_reports(..., output_text)
+    _save_reports signature:    analysis: str
+    Same issue as BUG-1. result.text is str | None from the SDK.
+    ACTION: Same guard as BUG-1.
+
+PRIORITY 1 — Fix (inconsistencies between config and documentation)
+
+  REC-1: Reconcile Python version constraint
+    pyproject.toml:5 — requires-python = ">=3.13"
+    AGENTS.md states "Python: 3.11+ (target)"
+    README.md states "Python 3.11+"
+    ACTION: Update pyproject.toml to requires-python = ">=3.11" OR update
+    AGENTS.md and README to require 3.13+. Choose based on intent.
+
+  REC-2: Reconcile ruff line-length
+    pyproject.toml:39 — line-length = 100
+    AGENTS.md — "Maximum line length: 88 characters (ruff default)"
+    ACTION: Update AGENTS.md to state 100 characters to match enforced config.
+
+PRIORITY 2 — Improve (test coverage gaps)
+
+  REC-3: Add test for local file path branch in LlamaParse pipeline
+    tests/test_pipeline_llamaparse.py — no test exercises the
+    pdf_source != http(s):// branch in _run_async (lines 58-60).
+    TEST_LOCAL constant is defined but unused.
+    ACTION: Add test_llamaparse_happy_path_local_file() using TEST_LOCAL.
+
+  REC-4: Add test for _save_report filename sanitization fallback
+    Both pipelines have a branch where filename without .pdf extension
+    falls back to "document.pdf". This decision path is untested.
+    ACTION: Add test calling _save_report (or run()) with a URL whose
+    last path segment has no .pdf extension.
+
+  REC-5: Add test for --mode llamaparse dispatch in analyze_pdf_gemini
+    The ImportError -> SystemExit(1) path and the normal dispatch path
+    for llamaparse mode are not tested.
+    ACTION: Add test_mode_dispatch_llamaparse() mirroring the existing
+    test_mode_dispatch_gemini() pattern.
+
+  REC-6: Add test for missing GOOGLE_CLOUD_PROJECT in llamaparse pipeline
+    _run_pipeline lines 98-103 has an explicit check and SystemExit(1)
+    that is never exercised by tests.
+
+PRIORITY 3 — Advisory (non-blocking style notes)
+
+  REC-7: Remove unused TEST_LOCAL constant from test_pipeline_llamaparse.py:16
+    or use it in a new test (REC-3 above).
+
+  REC-8: Remove duplicate sys.path.insert() from test files
+    tests/test_pipeline_gemini.py:11 and tests/test_pipeline_llamaparse.py:11
+    duplicate the path insertion already handled by tests/conftest.py:5.
+    The test files' insertions are redundant.
+
+  REC-9: Consider adding docstrings to _run_async and _download_to_tmp
+    in pipeline_llamaparse.py. Both are longer than 5 statements and
+    benefit from Args:/Returns: documentation.
+
+  REC-10: Suppress DeprecationWarning in pytest config (optional)
+    Add filterwarnings = ["ignore::DeprecationWarning:llama_cloud_services"]
+    to [tool.pytest.ini_options] in pyproject.toml to keep test output clean.
+    Only after confirming the warning is expected (it is — noted in README).
+
+================================================================================
+END OF AUDIT REPORT
+================================================================================
