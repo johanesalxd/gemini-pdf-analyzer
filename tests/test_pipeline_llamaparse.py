@@ -14,7 +14,6 @@ TEST_LOCAL = "/tmp/test_statement.pdf"
 TEST_PROMPT = "Explain my portfolio"
 FAKE_PDF_BYTES = b"%PDF-1.4 fake"
 FAKE_PARSED_MD = "# Statement\n\nPortfolio value: $100,000"
-FAKE_TABLES_JSON = [{"csv": "Asset,Value\nStocks,60000\nBonds,40000"}]
 FAKE_SUMMARY = "Your portfolio is 60% stocks and 40% bonds."
 
 
@@ -31,7 +30,6 @@ def mock_llamaparse():
         mock_cls.return_value = mock_parser
         mock_result = MagicMock()
         mock_result.aget_markdown = AsyncMock(return_value=[FAKE_PARSED_MD])
-        mock_result.aget_json = AsyncMock(return_value=FAKE_TABLES_JSON)
         mock_parser.aparse = AsyncMock(return_value=mock_result)
         yield mock_cls, mock_parser
 
