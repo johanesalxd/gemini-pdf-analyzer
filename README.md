@@ -1,12 +1,12 @@
 # gemini-pdf-analyzer
 
-A generic CLI tool to analyze any PDF using Gemini via Google Vertex AI and ADC.
+A generic CLI tool to analyze any PDF using Gemini via API key auth.
 Pass any PDF URL and a natural language prompt — get a full analysis saved to `./reports/`.
 
 ## How it works
 
 1. Downloads the PDF from the given URL
-2. Passes the PDF bytes inline to Gemini via the Vertex AI API
+2. Passes the PDF bytes inline to Gemini via the API
 3. Runs your analysis prompt against the full document
 4. Prints the result and saves a timestamped report to `./reports/`
 
@@ -14,11 +14,7 @@ Pass any PDF URL and a natural language prompt — get a full analysis saved to 
 
 - Python 3.13+
 - [uv](https://docs.astral.sh/uv/)
-- Google Cloud ADC configured:
-  ```bash
-  gcloud auth application-default login
-  ```
-- A GCP project with Vertex AI API enabled
+- `GOOGLE_API_KEY` set in your environment
 
 ## Setup
 
@@ -28,7 +24,7 @@ uv sync
 
 # Copy and fill in environment config
 cp .env.example .env
-# Edit .env with your GCP project ID and preferred model
+# Edit .env with your Google API key and preferred model
 ```
 
 ## Usage
@@ -51,9 +47,8 @@ uv run analyze_pdf_gemini.py \
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `GOOGLE_CLOUD_PROJECT` | ✅ | — | GCP project ID |
-| `GOOGLE_CLOUD_LOCATION` | ❌ | `global` | Vertex AI location |
-| `GEMINI_MODEL` | ❌ | `publishers/google/models/gemini-3.1-pro-preview` | Vertex model string |
+| `GOOGLE_API_KEY` | ✅ | — | Google AI API key |
+| `GEMINI_MODEL` | ❌ | `gemini-3.1-pro-preview` | Gemini model string |
 
 ## LlamaParse Mode (Complex Financial PDFs)
 
@@ -103,6 +98,24 @@ Migration will be addressed before the deadline. See: https://github.com/run-lla
 
 ```bash
 uv run pytest tests/ -v
+```
+
+## Agent Skill
+
+This repo includes a `SKILL.md` for use with AI coding agents (Claude Code, Cursor, Windsurf, OpenCode, and others).
+
+### Install via skills CLI
+
+```bash
+npx skills add johanesalxd/gemini-pdf-analyzer
+```
+
+### Manual install
+
+```bash
+cp SKILL.md ~/.claude/skills/gemini-pdf-analyzer/SKILL.md       # Claude Code
+cp SKILL.md .cursor/skills/gemini-pdf-analyzer/SKILL.md         # Cursor
+cp SKILL.md .opencode/skills/gemini-pdf-analyzer/SKILL.md       # OpenCode
 ```
 
 ## Provenance

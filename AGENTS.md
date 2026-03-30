@@ -5,8 +5,8 @@ These rules take precedence over any global agent configuration when they confli
 
 ## Project Overview
 
-`gemini-pdf-analyzer` is a single-file CLI tool (`analyze_pdf_gemini.py`) that
-downloads a PDF from a URL, passes it inline to Google Gemini via Vertex AI ADC,
+`gemini-pdf-analyzer` is a multi-file CLI tool (analyze_pdf_gemini.py dispatcher + pipeline modules) that
+downloads a PDF from a URL, passes it inline to Google Gemini via API key auth,
 and saves the analysis to `./reports/`. There is no application framework or
 server — keep the design simple and file-based.
 
@@ -61,7 +61,7 @@ with zero errors or warnings.
 uv run pytest tests/ -v
 
 # Run a single test by name
-uv run pytest tests/test_analyze.py::test_happy_path -v
+uv run pytest tests/test_pipeline_gemini.py::test_happy_path -v
 
 # Run tests matching a keyword
 uv run pytest tests/ -v -k "download"
@@ -74,7 +74,7 @@ tests — mock all external calls.
 
 ```
 analyze_pdf_gemini.py     CLI entry point — argparse dispatcher
-pipeline_gemini.py        Gemini-native pipeline (inline bytes, Vertex AI)
+pipeline_gemini.py        Gemini-native pipeline (inline bytes, API key auth)
 pipeline_llamaparse.py    LlamaParse + Gemini pipeline (structured extraction)
 tests/
   conftest.py             sys.path bootstrap
@@ -102,10 +102,9 @@ import os
 import re
 import sys
 
-import requests
 import google.genai as genai
 from google.genai import types
-from dotenv import load_dotenv
+import requests
 ```
 
 ### Formatting
@@ -199,11 +198,21 @@ except Exception as e:
 
 ## Environment Variables
 
+### Gemini mode (all runs)
+
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `GOOGLE_CLOUD_PROJECT` | yes | — | GCP project ID |
-| `GOOGLE_CLOUD_LOCATION` | no | `global` | Vertex AI location |
-| `GEMINI_MODEL` | no | `publishers/google/models/gemini-3.1-pro-preview` | Vertex model string |
+| `GOOGLE_API_KEY` | yes | — | Google AI API key |
+| `GEMINI_MODEL` | no | `gemini-3.1-pro-preview` | Gemini model string |
+
+### LlamaParse mode (`--mode llamaparse` only)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `LLAMA_CLOUD_API_KEY` | yes | — | LlamaCloud API key |
+| `LLAMAPARSE_MODEL` | no | `gemini-3.1-pro` | LlamaParse backend model |
+| `SUMMARY_MODEL` | no | `gemini-3-flash-preview` | Gemini model for summarization |
+| `LLAMAPARSE_PROMPT_TEMPLATE` | no | built-in | Override the Jinja2 prompt template |
 
 Copy `.env.example` to `.env` and fill in values. Never commit `.env`.
 

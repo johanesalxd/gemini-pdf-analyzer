@@ -6,6 +6,7 @@ import asyncio
 import datetime
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
 
@@ -28,6 +29,22 @@ _DEFAULT_TEMPLATE = """\
 
 {{ user_prompt }}
 """
+
+
+def get_api_key() -> str:
+    """Read GOOGLE_API_KEY from env, exit with error if missing.
+
+    Returns:
+        The API key string.
+
+    Raises:
+        SystemExit: If GOOGLE_API_KEY is not set.
+    """
+    key = os.environ.get("GOOGLE_API_KEY")
+    if not key:
+        print("ERROR: GOOGLE_API_KEY environment variable not set", file=sys.stderr)
+        sys.exit(1)
+    return key
 
 
 def run(pdf_source: str, prompt: str) -> None:
@@ -95,12 +112,6 @@ async def _run_pipeline(local_path: str, user_prompt: str, original_source: str)
 
     llamaparse_model = os.getenv("LLAMAPARSE_MODEL", "gemini-3.1-pro")
     summary_model = os.getenv("SUMMARY_MODEL", "gemini-3-flash-preview")
-    google_cloud_project = os.environ.get("GOOGLE_CLOUD_PROJECT")
-    google_cloud_location = os.getenv("GOOGLE_CLOUD_LOCATION", "global")
-
-    if not google_cloud_project:
-        print("Missing required environment variable: GOOGLE_CLOUD_PROJECT")
-        raise SystemExit(1)
 
     print(f"Parsing PDF with LlamaParse (model: {llamaparse_model})...")
     parser = LlamaParse(
@@ -130,15 +141,11 @@ async def _run_pipeline(local_path: str, user_prompt: str, original_source: str)
         user_prompt=user_prompt,
     )
 
-    client = genai.Client(
-        vertexai=True,
-        project=google_cloud_project,
-        location=google_cloud_location,
-    )
+    client = genai.Client(api_key=get_api_key())
 
     try:
         result = client.models.generate_content(
-            model=f"publishers/google/models/{summary_model}",
+            model=summary_model,
             contents=[final_prompt],
         )
         output_text = result.text or ""

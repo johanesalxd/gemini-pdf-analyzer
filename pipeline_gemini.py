@@ -1,14 +1,31 @@
-"""Gemini-native PDF analysis pipeline using Vertex AI inline bytes."""
+"""Gemini-native PDF analysis pipeline using API key auth."""
 
 from __future__ import annotations
 
 import datetime
 import os
 import re
+import sys
 
 import google.genai as genai
 import requests
 from google.genai import types
+
+
+def get_api_key() -> str:
+    """Read GOOGLE_API_KEY from env, exit with error if missing.
+
+    Returns:
+        The API key string.
+
+    Raises:
+        SystemExit: If GOOGLE_API_KEY is not set.
+    """
+    key = os.environ.get("GOOGLE_API_KEY")
+    if not key:
+        print("ERROR: GOOGLE_API_KEY environment variable not set", file=sys.stderr)
+        sys.exit(1)
+    return key
 
 
 def run(pdf_url: str, prompt: str) -> None:
@@ -22,15 +39,9 @@ def run(pdf_url: str, prompt: str) -> None:
         SystemExit: On any error (download failure, API error, missing env var).
     """
     try:
-        google_cloud_project = os.environ["GOOGLE_CLOUD_PROJECT"]
-        google_cloud_location = os.getenv("GOOGLE_CLOUD_LOCATION", "global")
-        gemini_model = os.getenv("GEMINI_MODEL", "publishers/google/models/gemini-3.1-pro-preview")
+        gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.1-pro-preview")
 
-        client = genai.Client(
-            vertexai=True,
-            project=google_cloud_project,
-            location=google_cloud_location,
-        )
+        client = genai.Client(api_key=get_api_key())
 
         print(f"Downloading {pdf_url}...")
         response = requests.get(pdf_url, timeout=60)
@@ -56,9 +67,8 @@ def run(pdf_url: str, prompt: str) -> None:
     except requests.exceptions.RequestException as e:
         print(f"Error downloading PDF: {e}")
         raise SystemExit(1) from e
-    except KeyError as e:
-        print(f"Missing required environment variable: {e}")
-        raise SystemExit(1) from e
+    except SystemExit:
+        raise
     except Exception as e:  # noqa: BLE001
         print(f"An error occurred: {e}")
         raise SystemExit(1) from e
