@@ -1,7 +1,5 @@
 """Tests for the Gemini-native pipeline."""
 
-from __future__ import annotations
-
 import os
 from unittest.mock import MagicMock, patch
 

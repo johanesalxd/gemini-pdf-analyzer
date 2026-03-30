@@ -1,7 +1,5 @@
 """Tests for the LlamaParse pipeline (mocked externals)."""
 
-from __future__ import annotations
-
 import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
