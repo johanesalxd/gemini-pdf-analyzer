@@ -6,8 +6,6 @@ Usage:
     uv run analyze_pdf_gemini.py --mode llamaparse <pdf_path_or_url> "<prompt>"
 """
 
-from __future__ import annotations
-
 import argparse
 import sys
 

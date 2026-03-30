@@ -128,9 +128,8 @@ async def _run_pipeline(local_path: str, user_prompt: str, original_source: str)
         raise SystemExit(1) from e
 
     print("Extracting text and tables in parallel...")
-    text_task = asyncio.create_task(_extract_text(parsing_result))
-    tables_task = asyncio.create_task(_extract_tables(parsing_result, parser))
-    extracted_text, extracted_tables = await asyncio.gather(text_task, tables_task)
+    extracted_text = await _extract_text(parsing_result)
+    extracted_tables = _extract_tables_from_markdown(extracted_text)
 
     print(f"Summarizing with Gemini ({summary_model})...")
     template_str = os.getenv("LLAMAPARSE_PROMPT_TEMPLATE", _DEFAULT_TEMPLATE)
@@ -172,32 +171,39 @@ async def _extract_text(parsing_result) -> str:  # type: ignore[type-arg]
         return ""
 
 
-async def _extract_tables(parsing_result, parser) -> str:  # type: ignore[type-arg]
-    """Extract tables from a LlamaParse result and return as Markdown."""
-    import io
+def _extract_tables_from_markdown(markdown_text: str) -> str:
+    """Extract markdown tables from parsed text.
 
-    import pandas as pd
+    Scans for consecutive lines starting with | (pipe-delimited tables)
+    and collects them as separate table blocks.
+    """
+    if not markdown_text:
+        return "(no tables found)"
 
-    try:
-        table_data = await parsing_result.aget_json()
-        if not table_data:
-            return "(no tables found)"
+    tables_md_parts: list[str] = []
+    table_idx = 0
+    current_table: list[str] = []
 
-        tables_md_parts: list[str] = []
-        for i, item in enumerate(table_data):
-            csv_content = item.get("csv", "")
-            if not csv_content:
-                continue
-            try:
-                df = pd.read_csv(io.StringIO(csv_content))
-                tables_md_parts.append(f"### Table {i + 1}\n\n{df.to_markdown(index=False)}")
-            except Exception:  # noqa: BLE001
-                tables_md_parts.append(f"### Table {i + 1}\n\n```\n{csv_content}\n```")
+    for line in markdown_text.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("|"):
+            current_table.append(stripped)
+        elif current_table:
+            if len(current_table) >= 3:
+                table_idx += 1
+                tables_md_parts.append(
+                    f"### Table {table_idx}\n\n" + "\n".join(current_table)
+                )
+            current_table = []
 
-        return "\n\n".join(tables_md_parts) if tables_md_parts else "(no tables found)"
-    except Exception as e:  # noqa: BLE001
-        print(f"Warning: table extraction failed ({e}), using empty string")
-        return "(table extraction failed)"
+    # Flush remaining table at end
+    if len(current_table) >= 3:
+        table_idx += 1
+        tables_md_parts.append(
+            f"### Table {table_idx}\n\n" + "\n".join(current_table)
+        )
+
+    return "\n\n".join(tables_md_parts) if tables_md_parts else "(no tables found)"
 
 
 def _save_reports(
