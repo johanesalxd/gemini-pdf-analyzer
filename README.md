@@ -1,11 +1,11 @@
 # gemini-pdf-analyzer
 
 A generic CLI tool to analyze any PDF using Gemini via API key auth.
-Pass any PDF URL and a natural language prompt — get a full analysis saved to `./reports/`.
+Pass any PDF URL or local file path and a natural language prompt — get a full analysis saved to `./reports/`.
 
 ## How it works
 
-1. Downloads the PDF from the given URL
+1. Loads the PDF from the given URL or local file path
 2. Passes the PDF bytes inline to Gemini via the API
 3. Runs your analysis prompt against the full document
 4. Prints the result and saves a timestamped report to `./reports/`
@@ -30,7 +30,7 @@ cp .env.example .env
 ## Usage
 
 ```bash
-uv run analyze_pdf_gemini.py <pdf_url> "<analysis_prompt>"
+uv run analyze_pdf_gemini.py <pdf_url_or_path> "<analysis_prompt>"
 ```
 
 The default mode is `--mode gemini`. Use `--mode llamaparse` for complex financial PDFs (see below).
@@ -40,6 +40,10 @@ The default mode is `--mode gemini`. Use `--mode llamaparse` for complex financi
 ```bash
 uv run analyze_pdf_gemini.py \
   "https://example.com/report.pdf" \
+  "Summarize the key findings and their business implications"
+
+uv run analyze_pdf_gemini.py \
+  "./statement.pdf" \
   "Summarize the key findings and their business implications"
 ```
 
