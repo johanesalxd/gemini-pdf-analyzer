@@ -30,6 +30,7 @@ include = [
     "analyze_pdf_gemini.py",
     "pipeline_gemini.py",
     "pipeline_llamaparse.py",
+    "pipeline_rag.py",
 ]
 
 [tool.ruff]

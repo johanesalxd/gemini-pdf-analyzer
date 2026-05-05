@@ -1,0 +1,24 @@
+{
+  "task": "gemini-file-search-rag-first-cut",
+  "branch": "feat/gemini-file-search-rag",
+  "status": "verified",
+  "verification": {
+    "python_compile": "python3 -m py_compile analyze_pdf_gemini.py pipeline_rag.py (good-orbit, code 0)",
+    "pytest": "uv run pytest (delta-pine): 52 passed, 1 warning in 1.70s",
+    "ruff": "uv run ruff check . (tidy-wharf): All checks passed"
+  },
+  "scope": [
+    "Add analyze-pdf rag command group",
+    "Add Gemini File Search store/index/doc/query pipeline",
+    "Add .rag_registry.json gitignore entry",
+    "Add RAG README docs",
+    "Add mocked unit tests for RAG pipeline and CLI routing",
+    "Include pipeline_rag.py in wheel packaging"
+  ],
+  "notes": [
+    "No live billable File Search indexing was run.",
+    "Pre-existing uv.lock and tracked pycache drift were excluded from this PR.",
+    "Store deletion passes API force config and CLI requires --force.",
+    "Grounding extraction captures title, uri, text, document_name, page_number, and media_id when present."
+  ]
+}

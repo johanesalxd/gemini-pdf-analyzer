@@ -98,6 +98,65 @@ This mode uses `llama-cloud-services`, which is deprecated and will be maintaine
 The successor package (`llama-cloud>=1.0`) has a different API and migration requires rewriting the pipeline.
 Migration will be addressed before the deadline. See: https://github.com/run-llama/llama-cloud-py
 
+## Gemini File Search RAG Mode
+
+For persistent, multi-document retrieval-augmented generation (RAG), use the
+`rag` command group. Stores are backed by Gemini File Search and support
+multimodal documents (PDFs, images).
+
+### Setup
+
+`GOOGLE_API_KEY` is the only additional requirement. No new dependencies.
+
+### Quickstart
+
+```bash
+# Create a store (alias is local; embedding model is fixed at creation time)
+analyze-pdf rag store create mystore --display-name "Research Reports"
+
+# Index a local PDF or URL
+analyze-pdf rag index mystore report.pdf --meta year=2024 --meta tag=finance
+analyze-pdf rag index mystore https://example.com/report.pdf
+
+# Query with grounded answer (optionally save to reports/)
+analyze-pdf rag query mystore "What are the key risks?" --save
+
+# List stores and documents
+analyze-pdf rag store list
+analyze-pdf rag doc list mystore
+
+# Delete a document or store
+analyze-pdf rag doc delete mystore fileSearchStores/.../documents/...
+analyze-pdf rag store delete mystore --force
+```
+
+### Command reference
+
+```
+analyze-pdf rag store create  <alias> [--display-name NAME] [--embedding-model MODEL]
+analyze-pdf rag store list
+analyze-pdf rag store get     <alias>
+analyze-pdf rag store delete  <alias> --force
+analyze-pdf rag index         <alias> <file_or_url> [--display-name NAME]
+                              [--meta KEY=VALUE ...] [--max-tokens N] [--overlap-tokens N]
+analyze-pdf rag doc list      <alias>
+analyze-pdf rag doc get       <alias> <doc_name>
+analyze-pdf rag doc delete    <alias> <doc_name>
+analyze-pdf rag query         <alias> "<question>" [--filter EXPR] [--model MODEL] [--save]
+```
+
+### Local registry
+
+Store aliases are tracked in `.rag_registry.json` (gitignored). This file is
+a convenience cache only — the remote File Search store is always authoritative.
+
+### Environment variables (RAG mode)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `GOOGLE_API_KEY` | ✅ | — | Google AI API key |
+| `GEMINI_MODEL` | ❌ | `gemini-3-flash-preview` | Generation model for `rag query` |
+
 ## Running tests
 
 ```bash

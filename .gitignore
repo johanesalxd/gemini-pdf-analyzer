@@ -17,6 +17,9 @@ __pycache__/
 reports/*
 !reports/.gitkeep
 
+# RAG local registry (remote store is authoritative; this is a convenience cache)
+.rag_registry.json
+
 # OS
 .DS_Store
 
