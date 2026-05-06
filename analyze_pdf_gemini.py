@@ -16,6 +16,7 @@ Usage:
 """
 
 import argparse
+import os
 import sys
 
 
@@ -37,12 +38,14 @@ def _build_rag_parser() -> argparse.ArgumentParser:
     p = store_sub.add_parser("create", help="Create a new File Search store")
     p.add_argument("alias", help="Friendly alias for the store")
     p.add_argument("--display-name", metavar="NAME", help="Human-readable display name")
+    _emb_default = os.getenv("RAG_EMBEDDING_MODEL", "models/gemini-embedding-2")
     p.add_argument(
         "--embedding-model",
-        default="models/gemini-embedding-2",
+        default=_emb_default,
         metavar="MODEL",
         help=(
-            "Embedding model — cannot be changed after creation. Default: models/gemini-embedding-2"
+            "Embedding model — cannot be changed after creation. "
+            "Env: RAG_EMBEDDING_MODEL. Default: models/gemini-embedding-2"
         ),
     )
 

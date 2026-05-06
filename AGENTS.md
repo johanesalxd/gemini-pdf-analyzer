@@ -22,8 +22,11 @@ server — keep the design simple and file-based.
 ## Build / Dependency Commands
 
 ```bash
-# Install / sync all dependencies (including dev)
-uv sync
+# Install / sync all dependencies (including dev extras)
+uv sync --extra dev
+
+# Install all extras (needed to run full test suite including llamaparse tests)
+uv sync --extra dev --extra llamaparse
 
 # Add a runtime dependency
 uv add <package>
@@ -76,13 +79,16 @@ tests — mock all external calls.
 analyze_pdf_gemini.py     CLI entry point — argparse dispatcher
 pipeline_gemini.py        Gemini-native pipeline (inline bytes, API key auth)
 pipeline_llamaparse.py    LlamaParse + Gemini pipeline (structured extraction)
+pipeline_rag.py           Gemini File Search RAG pipeline (store/index/query)
 tests/
   conftest.py             sys.path bootstrap
   test_pipeline_gemini.py Tests for Gemini-native pipeline
   test_pipeline_llamaparse.py Tests for LlamaParse pipeline
+  test_pipeline_rag.py    Tests for File Search RAG pipeline
 reports/                  Output directory (gitignored except .gitkeep)
 pyproject.toml            Dependencies (use `uv sync --extra llamaparse` for LlamaParse)
 .env.example              Environment variable template
+.rag_registry.json        Local store alias cache (gitignored, auto-generated)
 prompt.txt                Original AI generation prompt — do not delete
 ```
 
@@ -213,6 +219,14 @@ except Exception as e:
 | `LLAMAPARSE_MODEL` | no | `gemini-3.1-pro` | LlamaParse backend model |
 | `SUMMARY_MODEL` | no | `gemini-3-flash-preview` | Gemini model for summarization |
 | `LLAMAPARSE_PROMPT_TEMPLATE` | no | built-in | Override the Jinja2 prompt template |
+
+### RAG mode (`rag` command group)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `GOOGLE_API_KEY` | yes | — | Google AI API key |
+| `GEMINI_MODEL` | no | `gemini-3-flash-preview` | Generation model for `rag query` |
+| `RAG_EMBEDDING_MODEL` | no | `models/gemini-embedding-2` | Embedding model for new stores (set at creation, immutable) |
 
 Copy `.env.example` to `.env` and fill in values. Never commit `.env`.
 

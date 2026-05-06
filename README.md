@@ -156,10 +156,15 @@ a convenience cache only — the remote File Search store is always authoritativ
 |---|---|---|---|
 | `GOOGLE_API_KEY` | ✅ | — | Google AI API key |
 | `GEMINI_MODEL` | ❌ | `gemini-3-flash-preview` | Generation model for `rag query` |
+| `RAG_EMBEDDING_MODEL` | ❌ | `models/gemini-embedding-2` | Embedding model for new stores (set at creation, immutable) |
 
 ## Running tests
 
 ```bash
+# Install dev (and optionally llamaparse) extras first
+uv sync --extra dev --extra llamaparse
+
+# Run all tests
 uv run pytest tests/ -v
 ```
 

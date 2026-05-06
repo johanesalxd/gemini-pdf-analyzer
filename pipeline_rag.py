@@ -301,11 +301,20 @@ def _sdk_supports_create_embedding_model() -> bool:
     return "embedding_model" in fields
 
 
+def _default_embedding_model() -> str:
+    """Return the embedding model from env or the built-in default.
+
+    Returns:
+        Embedding model string, e.g. ``models/gemini-embedding-2``.
+    """
+    return os.getenv("RAG_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
+
+
 def store_create(
     alias: str,
     *,
     display_name: str | None = None,
-    embedding_model: str = DEFAULT_EMBEDDING_MODEL,
+    embedding_model: str | None = None,
 ) -> None:
     """Create a new File Search store and register it under an alias.
 
@@ -314,11 +323,12 @@ def store_create(
     Args:
         alias: Friendly alias for the new store.
         display_name: Optional human-readable name (defaults to alias).
-        embedding_model: Embedding model to use. Defaults to
-            ``models/gemini-embedding-2`` for multimodal support.
+        embedding_model: Embedding model to use. Falls back to
+            ``RAG_EMBEDDING_MODEL`` env var, then ``models/gemini-embedding-2``.
     """
     client = genai.Client(api_key=get_api_key())
     effective_display = display_name or alias
+    embedding_model = embedding_model or _default_embedding_model()
 
     if embedding_model and not _sdk_supports_create_embedding_model():
         print(
