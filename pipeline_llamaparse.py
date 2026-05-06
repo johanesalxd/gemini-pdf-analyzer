@@ -191,17 +191,13 @@ def _extract_tables_from_markdown(markdown_text: str) -> str:
         elif current_table:
             if len(current_table) >= 3:
                 table_idx += 1
-                tables_md_parts.append(
-                    f"### Table {table_idx}\n\n" + "\n".join(current_table)
-                )
+                tables_md_parts.append(f"### Table {table_idx}\n\n" + "\n".join(current_table))
             current_table = []
 
     # Flush remaining table at end
     if len(current_table) >= 3:
         table_idx += 1
-        tables_md_parts.append(
-            f"### Table {table_idx}\n\n" + "\n".join(current_table)
-        )
+        tables_md_parts.append(f"### Table {table_idx}\n\n" + "\n".join(current_table))
 
     return "\n\n".join(tables_md_parts) if tables_md_parts else "(no tables found)"
 
