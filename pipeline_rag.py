@@ -294,6 +294,13 @@ def parse_meta_pairs(pairs: list[str]) -> list[types.CustomMetadata]:
 # ---------------------------------------------------------------------------
 
 
+def _sdk_supports_create_embedding_model() -> bool:
+    """Return whether the installed SDK accepts embedding_model on store create."""
+    config_cls = getattr(types, "CreateFileSearchStoreConfig", None)
+    fields = getattr(config_cls, "model_fields", {}) or {}
+    return "embedding_model" in fields
+
+
 def store_create(
     alias: str,
     *,
@@ -313,8 +320,15 @@ def store_create(
     client = genai.Client(api_key=get_api_key())
     effective_display = display_name or alias
 
-    # Use a dict to pass the newer embedding_model field even when the
-    # generated SDK config class lags the public File Search API surface.
+    if embedding_model and not _sdk_supports_create_embedding_model():
+        print(
+            "ERROR: The installed google-genai SDK does not expose "
+            "CreateFileSearchStoreConfig.embedding_model. "
+            "Upgrade to google-genai>=1.75.0 for multimodal File Search store creation.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     config = {
         "display_name": effective_display,
         "embedding_model": embedding_model,

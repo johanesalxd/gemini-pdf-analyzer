@@ -150,8 +150,28 @@ def test_poll_operation_error_raises():
 # ---------------------------------------------------------------------------
 
 
+def test_sdk_schema_supports_embedding_model():
+    """CreateFileSearchStoreConfig.model_fields must include embedding_model (google-genai>=1.75.0).
+
+    If this test fails, the installed SDK is too old. Upgrade to google-genai>=1.75.0.
+    """
+    from google.genai import types as genai_types
+
+    config_cls = getattr(genai_types, "CreateFileSearchStoreConfig", None)
+    if config_cls is None:
+        pytest.fail(
+            "google.genai.types.CreateFileSearchStoreConfig not found; "
+            "upgrade to google-genai>=1.75.0"
+        )
+    fields = getattr(config_cls, "model_fields", {}) or {}
+    assert "embedding_model" in fields, (
+        "CreateFileSearchStoreConfig.model_fields does not include 'embedding_model'; "
+        "upgrade to google-genai>=1.75.0 for multimodal File Search store creation"
+    )
+
+
 def test_store_create_happy_path(tmp_path, monkeypatch):
-    """store_create calls API, prints result, and registers alias."""
+    """store_create sends embedding_model in config, calls API, and registers alias."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GOOGLE_API_KEY", FAKE_API_KEY)
 
@@ -166,6 +186,42 @@ def test_store_create_happy_path(tmp_path, monkeypatch):
         mod.store_create(FAKE_ALIAS)
 
     assert mod.resolve_alias(FAKE_ALIAS) == FAKE_STORE_NAME
+    call_kwargs = mock_client.file_search_stores.create.call_args[1]
+    config = call_kwargs["config"]
+    assert config["embedding_model"] == mod.DEFAULT_EMBEDDING_MODEL
+
+
+def test_store_create_sends_embedding_model_in_config(tmp_path, monkeypatch):
+    """store_create always sends embedding_model to the API without silent fallback."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GOOGLE_API_KEY", FAKE_API_KEY)
+
+    mock_store = MagicMock()
+    mock_store.name = FAKE_STORE_NAME
+
+    custom_model = "models/text-embedding-004"
+    with patch("pipeline_rag.genai.Client") as mock_cls:
+        mock_client = MagicMock()
+        mock_cls.return_value = mock_client
+        mock_client.file_search_stores.create.return_value = mock_store
+
+        mod.store_create(FAKE_ALIAS, embedding_model=custom_model)
+
+    call_kwargs = mock_client.file_search_stores.create.call_args[1]
+    config = call_kwargs["config"]
+    assert config["embedding_model"] == custom_model
+    assert config["display_name"] == FAKE_ALIAS
+
+
+def test_store_create_exits_loudly_when_sdk_lacks_embedding_model(tmp_path, monkeypatch):
+    """store_create exits with code 1 and actionable message when SDK schema is too old."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GOOGLE_API_KEY", FAKE_API_KEY)
+    monkeypatch.setattr(mod, "_sdk_supports_create_embedding_model", lambda: False)
+
+    with pytest.raises(SystemExit) as exc_info:
+        mod.store_create(FAKE_ALIAS)
+    assert exc_info.value.code == 1
 
 
 def test_store_create_api_error_exits(tmp_path, monkeypatch):
