@@ -192,7 +192,7 @@ def test_store_create_happy_path(tmp_path, monkeypatch):
 
 
 def test_store_create_sends_embedding_model_in_config(tmp_path, monkeypatch):
-    """store_create always sends embedding_model to the API without silent fallback."""
+    """store_create forwards a custom embedding_model to the API config."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GOOGLE_API_KEY", FAKE_API_KEY)
 
