@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_EMBEDDING_MODEL = "models/gemini-embedding-2"
 
 # Default generation model for queries.
-DEFAULT_QUERY_MODEL = "gemini-3-flash-preview"
+DEFAULT_QUERY_MODEL = "gemini-3.5-flash"
 
 # Local registry file path (relative to cwd).
 REGISTRY_PATH = Path(".rag_registry.json")
