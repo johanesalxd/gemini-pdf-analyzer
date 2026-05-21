@@ -40,7 +40,7 @@ def run(pdf_source: str, prompt: str) -> None:
         SystemExit: On any error (download/read failure, API error, missing env var).
     """
     try:
-        gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.1-pro-preview")
+        gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
         client = genai.Client(api_key=get_api_key())
         pdf_bytes = _load_pdf_bytes(pdf_source)

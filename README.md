@@ -52,7 +52,7 @@ uv run analyze_pdf_gemini.py \
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GOOGLE_API_KEY` | ✅ | — | Google AI API key |
-| `GEMINI_MODEL` | ❌ | `gemini-3.1-pro-preview` | Gemini model string |
+| `GEMINI_MODEL` | ❌ | `gemini-3.5-flash` | Gemini model string |
 
 ## LlamaParse Mode (Complex Financial PDFs)
 
@@ -88,8 +88,8 @@ Three files are saved to `./reports/`:
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `LLAMA_CLOUD_API_KEY` | ✅ | — | LlamaCloud API key |
-| `LLAMAPARSE_MODEL` | ❌ | `gemini-3.1-pro` | LlamaParse backend model |
-| `SUMMARY_MODEL` | ❌ | `gemini-3-flash-preview` | Gemini model for summarization |
+| `LLAMAPARSE_MODEL` | ❌ | `gemini-3.5-flash` | LlamaParse backend model |
+| `SUMMARY_MODEL` | ❌ | `gemini-3.5-flash` | Gemini model for summarization |
 | `LLAMAPARSE_PROMPT_TEMPLATE` | ❌ | built-in | Override the Jinja2 prompt template |
 
 ### Deprecation notice
@@ -155,7 +155,7 @@ a convenience cache only — the remote File Search store is always authoritativ
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GOOGLE_API_KEY` | ✅ | — | Google AI API key |
-| `GEMINI_MODEL` | ❌ | `gemini-3-flash-preview` | Generation model for `rag query` |
+| `GEMINI_MODEL` | ❌ | `gemini-3.5-flash` | Generation model for `rag query` |
 | `RAG_EMBEDDING_MODEL` | ❌ | `models/gemini-embedding-2` | Embedding model for new stores (set at creation, immutable) |
 
 ## Running tests
