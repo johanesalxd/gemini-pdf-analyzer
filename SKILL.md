@@ -65,11 +65,11 @@ Reports saved to `./reports/` with timestamp. LlamaParse mode generates 3 files:
 | Var | Mode | Default |
 |---|---|---|
 | `GOOGLE_API_KEY` | all | required |
-| `GEMINI_MODEL` | gemini, rag query | `gemini-3.5-flash` (gemini), `gemini-3.5-flash` (rag) |
+| `GEMINI_MODEL` | gemini, rag query | `gemini-3.8-flash` (gemini), `gemini-3.8-flash` (rag) |
 | `RAG_EMBEDDING_MODEL` | rag store create | `models/gemini-embedding-2` |
 | `LLAMA_CLOUD_API_KEY` | llamaparse | required |
-| `LLAMAPARSE_MODEL` | llamaparse | `gemini-3.5-flash` |
-| `SUMMARY_MODEL` | llamaparse | `gemini-3.5-flash` |
+| `LLAMAPARSE_MODEL` | llamaparse | `gemini-3.8-flash` |
+| `SUMMARY_MODEL` | llamaparse | `gemini-3.8-flash` |
 
 ## Gotchas
 

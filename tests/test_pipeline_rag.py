@@ -7,6 +7,10 @@ import pytest
 
 import pipeline_rag as mod
 
+
+def test_default_query_model_is_gemini_38_flash():
+    assert mod.DEFAULT_QUERY_MODEL == "gemini-3.8-flash"
+
 FAKE_API_KEY = "test-api-key"
 FAKE_STORE_NAME = "fileSearchStores/store-abc123"
 FAKE_ALIAS = "mystore"

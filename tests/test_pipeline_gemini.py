@@ -42,6 +42,8 @@ def test_happy_path(mock_get, mock_client_cls, tmp_path, monkeypatch):
     reports = list((tmp_path / "reports").glob("*.txt"))
     assert len(reports) == 1
     assert reports[0].read_text(encoding="utf-8") == FAKE_RESULT_TEXT
+    call = mock_client_cls.return_value.models.generate_content.call_args
+    assert call.kwargs["model"] == "gemini-3.8-flash"
 
 
 def test_download_failure(mock_get, mock_client_cls, monkeypatch):

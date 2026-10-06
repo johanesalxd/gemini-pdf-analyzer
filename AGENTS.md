@@ -209,15 +209,15 @@ except Exception as e:
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GOOGLE_API_KEY` | yes | — | Google AI API key |
-| `GEMINI_MODEL` | no | `gemini-3.5-flash` | Gemini model string |
+| `GEMINI_MODEL` | no | `gemini-3.8-flash` | Gemini model string |
 
 ### LlamaParse mode (`--mode llamaparse` only)
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `LLAMA_CLOUD_API_KEY` | yes | — | LlamaCloud API key |
-| `LLAMAPARSE_MODEL` | no | `gemini-3.5-flash` | LlamaParse backend model |
-| `SUMMARY_MODEL` | no | `gemini-3.5-flash` | Gemini model for summarization |
+| `LLAMAPARSE_MODEL` | no | `gemini-3.8-flash` | LlamaParse backend model |
+| `SUMMARY_MODEL` | no | `gemini-3.8-flash` | Gemini model for summarization |
 | `LLAMAPARSE_PROMPT_TEMPLATE` | no | built-in | Override the Jinja2 prompt template |
 
 ### RAG mode (`rag` command group)
@@ -225,7 +225,7 @@ except Exception as e:
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GOOGLE_API_KEY` | yes | — | Google AI API key |
-| `GEMINI_MODEL` | no | `gemini-3.5-flash` | Generation model for `rag query` |
+| `GEMINI_MODEL` | no | `gemini-3.8-flash` | Generation model for `rag query` |
 | `RAG_EMBEDDING_MODEL` | no | `models/gemini-embedding-2` | Embedding model for new stores (set at creation, immutable) |
 
 Copy `.env.example` to `.env` and fill in values. Never commit `.env`.

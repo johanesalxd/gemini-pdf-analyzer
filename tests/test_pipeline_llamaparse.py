@@ -61,6 +61,10 @@ def test_llamaparse_happy_path_url(mock_download, mock_llamaparse, mock_gemini, 
     reports = list((tmp_path / "reports").glob("*_analysis.txt"))
     assert len(reports) == 1
     assert reports[0].read_text(encoding="utf-8") == FAKE_SUMMARY
+    parser_cls, _ = mock_llamaparse
+    assert parser_cls.call_args.kwargs["model"] == "gemini-3.8-flash"
+    summary_call = mock_gemini.return_value.models.generate_content.call_args
+    assert summary_call.kwargs["model"] == "gemini-3.8-flash"
 
 
 def test_llamaparse_happy_path_local_file(mock_llamaparse, mock_gemini, tmp_path):

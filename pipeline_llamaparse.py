@@ -110,8 +110,8 @@ async def _run_pipeline(local_path: str, user_prompt: str, original_source: str)
         print("Missing required environment variable: LLAMA_CLOUD_API_KEY")
         raise SystemExit(1)
 
-    llamaparse_model = os.getenv("LLAMAPARSE_MODEL", "gemini-3.5-flash")
-    summary_model = os.getenv("SUMMARY_MODEL", "gemini-3.5-flash")
+    llamaparse_model = os.getenv("LLAMAPARSE_MODEL", "gemini-3.8-flash")
+    summary_model = os.getenv("SUMMARY_MODEL", "gemini-3.8-flash")
 
     print(f"Parsing PDF with LlamaParse (model: {llamaparse_model})...")
     parser = LlamaParse(
