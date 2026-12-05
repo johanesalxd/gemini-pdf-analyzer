@@ -80,3 +80,77 @@ def test_null_result_text(mock_get, mock_client_cls, tmp_path, monkeypatch):
     reports = list((tmp_path / "reports").glob("*.txt"))
     assert len(reports) == 1
     assert reports[0].read_text(encoding="utf-8") == ""
+
+
+def test_inline_path_at_threshold(mock_get, mock_client_cls, tmp_path, monkeypatch):
+    """PDFs <= INLINE_PDF_MAX_BYTES should use inline Part.from_bytes and not Files API."""
+    os.chdir(tmp_path)
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-api-key")
+    monkeypatch.setattr(mod, "INLINE_PDF_MAX_BYTES", 32)
+    mock_get.return_value.content = b"%PDF-1.4 " + b"x" * 23  # exact 32 bytes
+    mod.run(TEST_URL, TEST_PROMPT)
+    mock_client = mock_client_cls.return_value
+    mock_client.files.upload.assert_not_called()
+    mock_client.models.generate_content.assert_called_once()
+
+
+def test_files_api_path_over_threshold(mock_get, mock_client_cls, tmp_path, monkeypatch):
+    """PDFs > INLINE_PDF_MAX_BYTES should upload via Files API and delete after."""
+    os.chdir(tmp_path)
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-api-key")
+    monkeypatch.setattr(mod, "INLINE_PDF_MAX_BYTES", 32)
+    mock_get.return_value.content = b"%PDF-1.4 " + b"x" * 24  # 33 bytes (> 32)
+
+    mock_uploaded = MagicMock()
+    mock_uploaded.name = "files/abc123"
+    mock_client = mock_client_cls.return_value
+    mock_client.files.upload.return_value = mock_uploaded
+
+    mod.run(TEST_URL, TEST_PROMPT)
+
+    mock_client.files.upload.assert_called_once()
+    call = mock_client.models.generate_content.call_args
+    assert call.kwargs["contents"] == [mock_uploaded, TEST_PROMPT]
+    mock_client.files.delete.assert_called_once_with(name="files/abc123")
+    reports = list((tmp_path / "reports").glob("*.txt"))
+    assert len(reports) == 1
+    assert reports[0].read_text(encoding="utf-8") == FAKE_RESULT_TEXT
+
+
+def test_files_api_deletes_on_generate_error(mock_get, mock_client_cls, monkeypatch):
+    """Uploaded file must still be deleted if generate_content raises."""
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-api-key")
+    monkeypatch.setattr(mod, "INLINE_PDF_MAX_BYTES", 32)
+    mock_get.return_value.content = b"%PDF-1.4 " + b"x" * 24
+
+    mock_uploaded = MagicMock()
+    mock_uploaded.name = "files/err123"
+    mock_client = mock_client_cls.return_value
+    mock_client.files.upload.return_value = mock_uploaded
+    mock_client.models.generate_content.side_effect = Exception("API failure")
+
+    with pytest.raises(SystemExit) as exc_info:
+        mod.run(TEST_URL, TEST_PROMPT)
+    assert exc_info.value.code == 1
+    mock_client.files.delete.assert_called_once_with(name="files/err123")
+
+
+def test_files_api_cleanup_error_does_not_lose_report(
+    mock_get, mock_client_cls, tmp_path, monkeypatch
+):
+    """If files.delete fails, report should still be saved."""
+    os.chdir(tmp_path)
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-api-key")
+    monkeypatch.setattr(mod, "INLINE_PDF_MAX_BYTES", 32)
+    mock_get.return_value.content = b"%PDF-1.4 " + b"x" * 24
+
+    mock_uploaded = MagicMock()
+    mock_uploaded.name = "files/cleanup-fail"
+    mock_client = mock_client_cls.return_value
+    mock_client.files.upload.return_value = mock_uploaded
+    mock_client.files.delete.side_effect = Exception("delete failed")
+
+    mod.run(TEST_URL, TEST_PROMPT)
+    reports = list((tmp_path / "reports").glob("*.txt"))
+    assert len(reports) == 1
+    assert reports[0].read_text(encoding="utf-8") == FAKE_RESULT_TEXT

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import io
 import os
 import re
 import sys
@@ -11,6 +12,8 @@ from pathlib import Path
 import google.genai as genai
 import requests
 from google.genai import types
+
+INLINE_PDF_MAX_BYTES = 20 * 1024 * 1024
 
 
 def get_api_key() -> str:
@@ -46,13 +49,34 @@ def run(pdf_source: str, prompt: str) -> None:
         pdf_bytes = _load_pdf_bytes(pdf_source)
         print(f"Loaded {len(pdf_bytes):,} bytes. Sending to {gemini_model}...")
 
-        result = client.models.generate_content(
-            model=gemini_model,
-            contents=[
-                types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
-                prompt,
-            ],
-        )
+        if len(pdf_bytes) <= INLINE_PDF_MAX_BYTES:
+            result = client.models.generate_content(
+                model=gemini_model,
+                contents=[
+                    types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
+                    prompt,
+                ],
+            )
+        else:
+            print(
+                f"PDF exceeds {INLINE_PDF_MAX_BYTES // (1024 * 1024)} MB inline limit; "
+                "uploading via Gemini Files API..."
+            )
+            uploaded_file = client.files.upload(
+                file=io.BytesIO(pdf_bytes),
+                config=types.UploadFileConfig(mime_type="application/pdf"),
+            )
+            try:
+                result = client.models.generate_content(
+                    model=gemini_model,
+                    contents=[uploaded_file, prompt],
+                )
+            finally:
+                try:
+                    client.files.delete(name=uploaded_file.name)
+                except Exception as cleanup_err:  # noqa: BLE001
+                    print(f"Warning: failed to delete uploaded file: {cleanup_err}")
+
         output_text = result.text or ""
 
         print("\n--- Analysis Result ---\n")
