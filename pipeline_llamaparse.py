@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import os
 import re
@@ -13,8 +12,7 @@ from pathlib import Path
 import google.genai as genai
 import requests
 from jinja2 import Template
-from llama_cloud_services import LlamaParse
-from llama_cloud_services.parse.base import ResultType
+from llama_cloud import LlamaCloud
 
 _DEFAULT_TEMPLATE = """\
 # Document Text
@@ -58,7 +56,7 @@ def run(pdf_source: str, prompt: str) -> None:
         SystemExit: On any error.
     """
     try:
-        asyncio.run(_run_async(pdf_source, prompt))
+        _run_sync(pdf_source, prompt)
     except SystemExit:
         raise
     except Exception as e:  # noqa: BLE001
@@ -66,18 +64,17 @@ def run(pdf_source: str, prompt: str) -> None:
         raise SystemExit(1) from e
 
 
-async def _run_async(pdf_source: str, prompt: str) -> None:
-    """Async entry point for the LlamaParse pipeline."""
-    # Resolve to a local file path (download if URL)
+def _run_sync(pdf_source: str, prompt: str) -> None:
+    """Resolve PDF source and run the LlamaParse pipeline."""
     if pdf_source.startswith("http://") or pdf_source.startswith("https://"):
-        local_path = await _download_to_tmp(pdf_source)
+        local_path = _download_to_tmp(pdf_source)
         cleanup = True
     else:
         local_path = pdf_source
         cleanup = False
 
     try:
-        await _run_pipeline(local_path, prompt, pdf_source)
+        _run_pipeline(local_path, prompt, pdf_source)
     finally:
         if cleanup:
             try:
@@ -86,7 +83,7 @@ async def _run_async(pdf_source: str, prompt: str) -> None:
                 pass
 
 
-async def _download_to_tmp(url: str) -> str:
+def _download_to_tmp(url: str) -> str:
     """Download a PDF from url to a temp file and return the local path."""
     print(f"Downloading {url}...")
     try:
@@ -96,39 +93,51 @@ async def _download_to_tmp(url: str) -> str:
         print(f"Error downloading PDF: {e}")
         raise SystemExit(1) from e
 
-    suffix = ".pdf"
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
         tmp.write(response.content)
         print(f"Downloaded {len(response.content):,} bytes to {tmp.name}")
         return tmp.name
 
 
-async def _run_pipeline(local_path: str, user_prompt: str, original_source: str) -> None:
+def _run_pipeline(local_path: str, user_prompt: str, original_source: str) -> None:
     """Run the full LlamaParse -> extract -> summarize pipeline."""
     llama_api_key = os.environ.get("LLAMA_CLOUD_API_KEY")
     if not llama_api_key:
         print("Missing required environment variable: LLAMA_CLOUD_API_KEY")
         raise SystemExit(1)
 
-    llamaparse_model = os.getenv("LLAMAPARSE_MODEL", "gemini-3.8-flash")
+    if os.environ.get("LLAMAPARSE_MODEL"):
+        print(
+            "Warning: LLAMAPARSE_MODEL is ignored in LlamaParse v2 "
+            "(use LLAMAPARSE_TIER instead)."
+        )
+
+    tier = os.getenv("LLAMAPARSE_TIER", "agentic")
     summary_model = os.getenv("SUMMARY_MODEL", "gemini-3.8-flash")
 
-    print(f"Parsing PDF with LlamaParse (model: {llamaparse_model})...")
-    parser = LlamaParse(
-        api_key=llama_api_key,
-        parse_mode="parse_page_with_agent",
-        model=llamaparse_model,
-        result_type=ResultType.MD,
-    )
+    print(f"Parsing PDF with LlamaParse v2 (tier: {tier})...")
+    llama_client = LlamaCloud(api_key=llama_api_key)
 
     try:
-        parsing_result = await parser.aparse(file_path=local_path)
+        parsing_result = llama_client.parsing.parse(
+            upload_file=Path(local_path),
+            tier=tier,
+            version="latest",
+            expand=["markdown"],
+        )
     except Exception as e:  # noqa: BLE001
         print(f"LlamaParse parsing failed: {e}")
         raise SystemExit(1) from e
 
-    print("Extracting text and tables in parallel...")
-    extracted_text = await _extract_text(parsing_result)
+    job = getattr(parsing_result, "job", None)
+    status = getattr(job, "status", None)
+    if status != "COMPLETED":
+        error_msg = getattr(job, "error_message", None) or f"status={status}"
+        print(f"LlamaParse job failed: {error_msg}")
+        raise SystemExit(1)
+
+    print("Extracting text and tables...")
+    extracted_text = _extract_text(parsing_result)
     extracted_tables = _extract_tables_from_markdown(extracted_text)
 
     print(f"Summarizing with Gemini ({summary_model})...")
@@ -159,13 +168,24 @@ async def _run_pipeline(local_path: str, user_prompt: str, original_source: str)
     _save_reports(original_source, extracted_text, extracted_tables, output_text)
 
 
-async def _extract_text(parsing_result) -> str:  # type: ignore[type-arg]
-    """Extract full Markdown text from a LlamaParse result."""
+def _extract_text(parsing_result) -> str:  # type: ignore[type-arg]
+    """Extract full Markdown text from a LlamaParse v2 result."""
     try:
-        pages = await parsing_result.aget_markdown()
-        if isinstance(pages, list):
-            return "\n\n".join(str(p) for p in pages)
-        return str(pages)
+        markdown = getattr(parsing_result, "markdown", None)
+        pages = getattr(markdown, "pages", None)
+        if pages:
+            page_texts = [
+                p.markdown
+                for p in pages
+                if getattr(p, "success", False) and getattr(p, "markdown", None)
+            ]
+            if page_texts:
+                return "\n\n".join(page_texts)
+
+        markdown_full = getattr(parsing_result, "markdown_full", None)
+        if markdown_full:
+            return str(markdown_full)
+        return ""
     except Exception as e:  # noqa: BLE001
         print(f"Warning: text extraction failed ({e}), using empty string")
         return ""
