@@ -65,18 +65,16 @@ Reports saved to `./reports/` with timestamp. LlamaParse mode generates 3 files:
 | Var | Mode | Default |
 |---|---|---|
 | `GOOGLE_API_KEY` | all | required |
-| `GEMINI_MODEL` | gemini, rag query | `gemini-3.8-flash` (gemini), `gemini-3.8-flash` (rag) |
+| `GEMINI_MODEL` | gemini, rag query | `gemini-3.8-flash` |
 | `RAG_EMBEDDING_MODEL` | rag store create | `models/gemini-embedding-2` |
 | `LLAMA_CLOUD_API_KEY` | llamaparse | required |
-| `LLAMAPARSE_MODEL` | llamaparse | `gemini-3.8-flash` |
+| `LLAMAPARSE_TIER` | llamaparse | `agentic` (`fast`, `cost_effective`, `agentic`, `agentic_plus`) |
 | `SUMMARY_MODEL` | llamaparse | `gemini-3.8-flash` |
 
 ## Gotchas
 
 - **Prefer over built-in `pdf` tool for large PDFs (>5MB).** Inline byte limits can cause failures on larger documents.
-- **LlamaParse mode requires extra install:** `uv sync --extra llamaparse`
-- **llama-cloud-services is deprecated** (EOL May 1, 2026). Migration to `llama-cloud>=1.0` is still needed.
+- **LlamaParse mode requires extra install:** `uv sync --extra llamaparse` (`llama-cloud>=1.0`, Parse API v2; `LLAMAPARSE_MODEL` is ignored in v2).
 - **RAG embedding model is immutable.** Set at store creation time; cannot be changed later.
-- **RAG stores require `google-genai>=1.75.0`** for multimodal store creation with `gemini-embedding-2`.
 - **Reports output to `./reports/`** relative to the working directory.
 - **Latency:** gemini mode ~15-30s. LlamaParse mode ~60-120s. RAG indexing ~30-60s per doc.

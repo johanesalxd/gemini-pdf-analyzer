@@ -88,15 +88,11 @@ Three files are saved to `./reports/`:
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `LLAMA_CLOUD_API_KEY` | ✅ | — | LlamaCloud API key |
-| `LLAMAPARSE_MODEL` | ❌ | `gemini-3.8-flash` | LlamaParse backend model |
+| `LLAMAPARSE_TIER` | ❌ | `agentic` | Parse tier (`fast`, `cost_effective`, `agentic`, `agentic_plus`) |
 | `SUMMARY_MODEL` | ❌ | `gemini-3.8-flash` | Gemini model for summarization |
 | `LLAMAPARSE_PROMPT_TEMPLATE` | ❌ | built-in | Override the Jinja2 prompt template |
 
-### Deprecation notice
-
-This mode uses `llama-cloud-services`, which is deprecated and will be maintained until **May 1, 2026**.
-The successor package (`llama-cloud>=1.0`) has a different API and migration requires rewriting the pipeline.
-Migration will be addressed before the deadline. See: https://github.com/run-llama/llama-cloud-py
+Note: This mode uses `llama-cloud>=1.0` (Parse API v2). `LLAMAPARSE_MODEL` is deprecated and ignored in v2 — use `LLAMAPARSE_TIER` instead.
 
 ## Gemini File Search RAG Mode
 
